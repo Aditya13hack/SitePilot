@@ -1,0 +1,395 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 2,
+    "identityHash": "bea27b764b05b91092bd6e7542789477",
+    "entities": [
+      {
+        "tableName": "snag_tickets",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`ticketId` TEXT NOT NULL, `title` TEXT NOT NULL, `description` TEXT NOT NULL, `rawTranscript` TEXT NOT NULL, `category` TEXT NOT NULL, `locationHint` TEXT NOT NULL, `severity` TEXT NOT NULL, `actionRequired` TEXT NOT NULL, `status` TEXT NOT NULL, `photoLocalPath` TEXT, `photoSha256` TEXT, `latitude` REAL, `longitude` REAL, `compassAzimuth` REAL, `compassCardinal` TEXT, `createdByDeviceId` TEXT NOT NULL, `createdByUserName` TEXT NOT NULL, `resolvedByUserName` TEXT, `createdAtEpochMs` INTEGER NOT NULL, `updatedAtEpochMs` INTEGER NOT NULL, `receivedViaMesh` INTEGER NOT NULL, `hqSyncPending` INTEGER NOT NULL, `siteCode` TEXT, `createdByProfileId` TEXT, `createdByRole` TEXT, `createdByPublicKey` TEXT, `createdByBadge` TEXT, `creationSignature` TEXT, `resolvedByProfileId` TEXT, `resolvedByRole` TEXT, `resolvedByPublicKey` TEXT, `resolvedByBadge` TEXT, `resolutionSignature` TEXT, `signatureVerified` TEXT NOT NULL, `resolutionVerified` TEXT NOT NULL, PRIMARY KEY(`ticketId`))",
+        "fields": [
+          {
+            "fieldPath": "ticketId",
+            "columnName": "ticketId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "title",
+            "columnName": "title",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "description",
+            "columnName": "description",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "rawTranscript",
+            "columnName": "rawTranscript",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "category",
+            "columnName": "category",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "locationHint",
+            "columnName": "locationHint",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "severity",
+            "columnName": "severity",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "actionRequired",
+            "columnName": "actionRequired",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "status",
+            "columnName": "status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "photoLocalPath",
+            "columnName": "photoLocalPath",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "photoSha256",
+            "columnName": "photoSha256",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "latitude",
+            "columnName": "latitude",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "longitude",
+            "columnName": "longitude",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "compassAzimuth",
+            "columnName": "compassAzimuth",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "compassCardinal",
+            "columnName": "compassCardinal",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "createdByDeviceId",
+            "columnName": "createdByDeviceId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdByUserName",
+            "columnName": "createdByUserName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "resolvedByUserName",
+            "columnName": "resolvedByUserName",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "createdAtEpochMs",
+            "columnName": "createdAtEpochMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAtEpochMs",
+            "columnName": "updatedAtEpochMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "receivedViaMesh",
+            "columnName": "receivedViaMesh",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "hqSyncPending",
+            "columnName": "hqSyncPending",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "siteCode",
+            "columnName": "siteCode",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "createdByProfileId",
+            "columnName": "createdByProfileId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "createdByRole",
+            "columnName": "createdByRole",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "createdByPublicKey",
+            "columnName": "createdByPublicKey",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "createdByBadge",
+            "columnName": "createdByBadge",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "creationSignature",
+            "columnName": "creationSignature",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "resolvedByProfileId",
+            "columnName": "resolvedByProfileId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "resolvedByRole",
+            "columnName": "resolvedByRole",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "resolvedByPublicKey",
+            "columnName": "resolvedByPublicKey",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "resolvedByBadge",
+            "columnName": "resolvedByBadge",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "resolutionSignature",
+            "columnName": "resolutionSignature",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "signatureVerified",
+            "columnName": "signatureVerified",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "resolutionVerified",
+            "columnName": "resolutionVerified",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "ticketId"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_snag_tickets_updatedAtEpochMs",
+            "unique": false,
+            "columnNames": [
+              "updatedAtEpochMs"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_snag_tickets_updatedAtEpochMs` ON `${TABLE_NAME}` (`updatedAtEpochMs`)"
+          },
+          {
+            "name": "index_snag_tickets_severity",
+            "unique": false,
+            "columnNames": [
+              "severity"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_snag_tickets_severity` ON `${TABLE_NAME}` (`severity`)"
+          },
+          {
+            "name": "index_snag_tickets_status",
+            "unique": false,
+            "columnNames": [
+              "status"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_snag_tickets_status` ON `${TABLE_NAME}` (`status`)"
+          }
+        ]
+      },
+      {
+        "tableName": "sync_logs",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `timestampMs` INTEGER NOT NULL, `peerName` TEXT NOT NULL, `eventType` TEXT NOT NULL, `details` TEXT NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "timestampMs",
+            "columnName": "timestampMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "peerName",
+            "columnName": "peerName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "eventType",
+            "columnName": "eventType",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "details",
+            "columnName": "details",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_sync_logs_timestampMs",
+            "unique": false,
+            "columnNames": [
+              "timestampMs"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_sync_logs_timestampMs` ON `${TABLE_NAME}` (`timestampMs`)"
+          }
+        ]
+      },
+      {
+        "tableName": "user_profiles",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`profileId` TEXT NOT NULL, `displayName` TEXT NOT NULL, `role` TEXT NOT NULL, `tradeOrTeam` TEXT NOT NULL, `siteCode` TEXT NOT NULL, `badgeFingerprint` TEXT NOT NULL, `publicKeyBase64` TEXT NOT NULL, `pinSaltBase64` TEXT, `pinHashBase64` TEXT, `createdAtEpochMs` INTEGER NOT NULL, `lastActiveEpochMs` INTEGER NOT NULL, PRIMARY KEY(`profileId`))",
+        "fields": [
+          {
+            "fieldPath": "profileId",
+            "columnName": "profileId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "displayName",
+            "columnName": "displayName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "role",
+            "columnName": "role",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tradeOrTeam",
+            "columnName": "tradeOrTeam",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "siteCode",
+            "columnName": "siteCode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "badgeFingerprint",
+            "columnName": "badgeFingerprint",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "publicKeyBase64",
+            "columnName": "publicKeyBase64",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "pinSaltBase64",
+            "columnName": "pinSaltBase64",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "pinHashBase64",
+            "columnName": "pinHashBase64",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "createdAtEpochMs",
+            "columnName": "createdAtEpochMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastActiveEpochMs",
+            "columnName": "lastActiveEpochMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "profileId"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_user_profiles_badgeFingerprint",
+            "unique": false,
+            "columnNames": [
+              "badgeFingerprint"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_user_profiles_badgeFingerprint` ON `${TABLE_NAME}` (`badgeFingerprint`)"
+          },
+          {
+            "name": "index_user_profiles_lastActiveEpochMs",
+            "unique": false,
+            "columnNames": [
+              "lastActiveEpochMs"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_user_profiles_lastActiveEpochMs` ON `${TABLE_NAME}` (`lastActiveEpochMs`)"
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'bea27b764b05b91092bd6e7542789477')"
+    ]
+  }
+}

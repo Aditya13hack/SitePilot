@@ -1,0 +1,25 @@
+*.iml
+.gradle
+/local.properties
+local.properties
+/.idea/
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+
+# Binaries, packages, and signing keys
+*.apk
+*.aab
+*.jks
+*.keystore
+*.hprof
+
+# Large local AI runtimes & model weights (provisioned separately)
+/models_staging/
+/app/libs/*.aar
+*.litertlm
+*.onnx
+*.tar.bz2
+*.tar

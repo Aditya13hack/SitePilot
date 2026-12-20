@@ -1,0 +1,28 @@
+# Keep rules for SitePilot (AGP 9.x R8)
+
+# kotlinx.serialization
+-keepattributes *Annotation*, InnerClasses
+-dontnote kotlinx.serialization.AnnotationsKt
+-keepclassmembers class kotlinx.serialization.json.** {
+    *** Companion;
+}
+-keepclasseswithmembers class kotlinx.serialization.json.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+-keep,includedescriptorclasses class com.chanakya4code.sitepilot.data.model.**$$serializer { *; }
+-keepclassmembers class com.chanakya4code.sitepilot.data.model.** {
+    *** Companion;
+}
+-keepclasseswithmembers class com.chanakya4code.sitepilot.data.model.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+
+# Room entities
+-keep class com.chanakya4code.sitepilot.data.local.** { *; }
+
+# Sherpa-ONNX (loaded via reflection when AAR is supplied in app/libs)
+-keep class com.k2fsa.sherpa.onnx.** { *; }
+-dontwarn com.k2fsa.sherpa.onnx.**
+
+# LiteRT-LM native bridge
+-keep class com.google.ai.edge.litertlm.** { *; }
