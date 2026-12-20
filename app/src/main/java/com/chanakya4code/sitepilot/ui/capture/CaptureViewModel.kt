@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.chanakya4code.sitepilot.ai.AiPipelineCoordinator
 import com.chanakya4code.sitepilot.ai.AiStage
 import com.chanakya4code.sitepilot.ai.LlmExecutionMode
+import com.chanakya4code.sitepilot.ai.SpeechLanguage
 import com.chanakya4code.sitepilot.data.local.SnagTicketEntity
 import com.chanakya4code.sitepilot.data.model.TicketCategory
 import com.chanakya4code.sitepilot.data.model.TicketSeverity
@@ -33,6 +34,7 @@ data class CaptureFormState(
     val compassReading: CompassReading? = null,
     val gpsStamp: GpsStamp? = null,
     val rawTranscript: String = "",
+    val isMultilingualSttReady: Boolean = false,
     val title: String = "",
     val category: TicketCategory = TicketCategory.GENERAL,
     val severity: TicketSeverity = TicketSeverity.MEDIUM,
@@ -55,7 +57,9 @@ class CaptureViewModel(
     val aiCoordinator: AiPipelineCoordinator
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(CaptureFormState())
+    private val _state = MutableStateFlow(
+        CaptureFormState(isMultilingualSttReady = aiCoordinator.isSttMultilingual())
+    )
     val state: StateFlow<CaptureFormState> = _state.asStateFlow()
 
     val aiStage: StateFlow<AiStage> = aiCoordinator.stage
@@ -163,20 +167,25 @@ class CaptureViewModel(
             is AiStage.Recording -> aiCoordinator.stopVoiceCapture()
             is AiStage.Transcribing, is AiStage.Structuring -> Unit
             else -> {
-                _state.update { it.copy(errorMessage = null) }
-                aiCoordinator.startVoiceCapture()
+                _state.update {
+                    it.copy(
+                        errorMessage = null,
+                        isMultilingualSttReady = aiCoordinator.isSttMultilingual()
+                    )
+                }
+                aiCoordinator.startVoiceCapture(SpeechLanguage.AUTO)
             }
         }
     }
 
-    fun runAiOnTranscript() {
+    fun runAiOnTranscript(emptyErrorMessage: String = "Record a voice note or type a description first.") {
         val text = _state.value.rawTranscript.trim()
         if (text.isEmpty()) {
-            _state.update { it.copy(errorMessage = "Record a voice note or type a description first.") }
+            _state.update { it.copy(errorMessage = emptyErrorMessage) }
             return
         }
         _state.update { it.copy(errorMessage = null) }
-        aiCoordinator.structureFromManualTranscript(text)
+        aiCoordinator.structureFromManualTranscript(text, SpeechLanguage.AUTO)
     }
 
     fun updateTranscript(value: String) = _state.update { it.copy(rawTranscript = value) }
@@ -189,12 +198,12 @@ class CaptureViewModel(
     fun reportError(message: String) = _state.update { it.copy(errorMessage = message) }
     fun clearError() = _state.update { it.copy(errorMessage = null) }
 
-    fun saveAndBroadcast() {
+    fun saveAndBroadcast(missingTitleError: String = "Add a title or voice note before saving.") {
         val current = _state.value
         val finalTitle = current.title.trim()
             .ifBlank { current.rawTranscript.trim().take(52) }
         if (finalTitle.isBlank()) {
-            _state.update { it.copy(errorMessage = "Add a title or voice note before saving.") }
+            _state.update { it.copy(errorMessage = missingTitleError) }
             return
         }
         if (current.isSaving) return

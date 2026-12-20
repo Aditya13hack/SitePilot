@@ -50,7 +50,10 @@ class OfflineLlmEngine(context: Context) {
         return file.isFile && file.length() > 1024L * 1024L
     }
 
-    suspend fun structureTicket(transcript: String): LlmExtractionResult =
+    suspend fun structureTicket(
+        transcript: String,
+        sourceLanguage: SpeechLanguage = SpeechLanguage.AUTO
+    ): LlmExtractionResult =
         withContext(Dispatchers.Default) {
             mutex.withLock {
                 val startedAt = SystemClock.elapsedRealtime()
@@ -90,7 +93,7 @@ class OfflineLlmEngine(context: Context) {
                     )
                     activeEngine.createConversation(config).use { conversation ->
                         conversation.sendMessage(
-                            TicketPromptBuilder.buildUserPrompt(transcript)
+                            TicketPromptBuilder.buildUserPrompt(transcript, sourceLanguage)
                         ).toString()
                     }
                 }.getOrElse { error ->

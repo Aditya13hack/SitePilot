@@ -149,8 +149,8 @@ class NearbyMeshManager(
             store = store,
             transport = transport,
             localSiteCodeProvider = { identityPreferences.activeSiteCode.value },
-            onTicketMerged = { ticketId ->
-                updatePeerBroadcastAfterMerge(ticketId)
+            onTicketMerged = { ticketId, sourceEndpointId ->
+                updatePeerBroadcastAfterMerge(ticketId, sourceEndpointId)
             }
         )
     }
@@ -464,23 +464,29 @@ class NearbyMeshManager(
         }
     }
 
-    fun broadcastManifestToAllPeers() {
-        val currentPeers = _peers.value
+    fun broadcastManifestToAllPeers(
+        excludeEndpointId: String? = null,
+        activityLabel: String = "Manifest broadcast"
+    ) {
+        val currentPeers = _peers.value.filter { it.endpointId != excludeEndpointId }
         if (currentPeers.isEmpty()) return
         scope.launch {
             for (peer in currentPeers) {
                 protocol.sendManifestTo(peer.endpointId, peer.displayName)
-                touchPeerActivity(peer.endpointId, "Manifest broadcast")
+                touchPeerActivity(peer.endpointId, activityLabel)
             }
         }
     }
 
-    private fun updatePeerBroadcastAfterMerge(ticketId: String) {
-        val otherPeers = _peers.value
-        if (otherPeers.size > 1) {
-            broadcastManifestToAllPeers()
-        } else if (otherPeers.isNotEmpty()) {
-            touchPeerActivity(otherPeers.first().endpointId, "Synced ${ticketId.take(8)}")
+    private fun updatePeerBroadcastAfterMerge(ticketId: String, sourceEndpointId: String) {
+        val hasOtherPeers = _peers.value.any { it.endpointId != sourceEndpointId }
+        if (hasOtherPeers) {
+            broadcastManifestToAllPeers(
+                excludeEndpointId = sourceEndpointId,
+                activityLabel = "Relaying ${ticketId.take(8)}"
+            )
+        } else {
+            touchPeerActivity(sourceEndpointId, "Synced ${ticketId.take(8)}")
         }
     }
 
@@ -527,6 +533,15 @@ class NearbyMeshManager(
                     "Saved ${result.bytes / 1024} KB photo for ${header.ticketId.take(8)}"
                 )
                 touchPeerActivity(endpointId, "Photo received")
+                // Forward updated manifest (now advertising photoSha256) to other peers
+                // so multi-hop chains receive late-arriving photos automatically.
+                val hasOtherPeers = _peers.value.any { it.endpointId != endpointId }
+                if (hasOtherPeers) {
+                    broadcastManifestToAllPeers(
+                        excludeEndpointId = endpointId,
+                        activityLabel = "Relaying photo ${header.ticketId.take(8)}"
+                    )
+                }
             }
             is TicketRepository.PhotoStoreResult.Error -> {
                 repository.logSyncEvent(

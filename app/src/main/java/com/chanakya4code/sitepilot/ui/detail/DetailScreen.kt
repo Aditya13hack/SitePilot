@@ -86,6 +86,7 @@ import com.chanakya4code.sitepilot.ui.components.StatusPill
 import com.chanakya4code.sitepilot.ui.components.severityAccent
 import com.chanakya4code.sitepilot.ui.components.severityBorder
 import com.chanakya4code.sitepilot.ui.components.severityContainer
+import com.chanakya4code.sitepilot.ui.i18n.LocalAppStrings
 import com.chanakya4code.sitepilot.ui.profile.PinPromptDialog
 import com.chanakya4code.sitepilot.ui.profile.RoleBadge
 import com.chanakya4code.sitepilot.ui.profile.SignatureStatusBadge
@@ -123,6 +124,7 @@ fun DetailScreen(
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
+    val s = LocalAppStrings.current
     val ticket by viewModel.ticket.collectAsStateWithLifecycle()
     val activeProfile by viewModel.activeProfile.collectAsStateWithLifecycle()
     val banner by viewModel.statusBanner.collectAsStateWithLifecycle()
@@ -134,10 +136,14 @@ fun DetailScreen(
     val canSignOff = activeProfile?.let { UserRole.fromRaw(it.role).canResolveAndSignOff } ?: false
 
     if (pendingPinAction != null) {
-        val actionLabel = if (pendingPinAction == TicketStatus.RESOLVED) "Sign Off" else "Reopen"
+        val actionLabel = if (pendingPinAction == TicketStatus.RESOLVED) s.actionSignOff else s.actionReopen
         PinPromptDialog(
-            title = "Supervisor $actionLabel",
-            subtitle = "Confirm PIN for ${activeProfile?.displayName ?: "Supervisor"} to cryptographically sign this status change.",
+            title = String.format(Locale.US, s.supervisorDialogTitleFmt, actionLabel),
+            subtitle = String.format(
+                Locale.US,
+                s.supervisorDialogSubtitleFmt,
+                activeProfile?.displayName ?: s.roleSupervisor
+            ),
             confirmLabel = actionLabel,
             errorText = pinError,
             isBusy = isVerifyingPin,
@@ -152,8 +158,18 @@ fun DetailScreen(
     var offsetY by remember { mutableFloatStateOf(0f) }
 
     LaunchedEffect(banner) {
-        banner?.let {
-            snackbarHostState.showSnackbar(it)
+        banner?.let { raw ->
+            val localized = when {
+                raw == "Signed off as Resolved · Broadcasting to crew" -> s.bannerResolved
+                raw == "Marked In Progress · Broadcasting to crew" -> s.bannerInProgress
+                raw == "Reopened ticket · Broadcasting to crew" -> s.bannerReopened
+                raw == "Create a local profile before updating tickets." -> s.bannerNeedProfile
+                raw.startsWith("Only a Supervisor can sign off") -> s.bannerSupervisorOnly
+                raw.startsWith("PDF export failed: ") ->
+                    "${s.pdfExportFailedPrefix} ${raw.removePrefix("PDF export failed: ")}"
+                else -> raw
+            }
+            snackbarHostState.showSnackbar(localized)
             viewModel.consumeBanner()
         }
     }
@@ -171,7 +187,7 @@ fun DetailScreen(
                     .padding(innerPadding),
                 contentAlignment = Alignment.Center
             ) {
-                Text("Record not found", color = InkSecondary)
+                Text(s.recordNotFound, color = InkSecondary)
             }
             return@Scaffold
         }
@@ -204,18 +220,18 @@ fun DetailScreen(
                     IconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "Back",
+                            contentDescription = s.back,
                             tint = InkPrimary
                         )
                     }
                     Column {
                         Text(
-                            text = "Inspection Record",
+                            text = s.inspectionRecord,
                             style = MaterialTheme.typography.titleMedium,
                             color = InkPrimary
                         )
                         Text(
-                            text = "REF #${item.ticketId.take(8).uppercase()}",
+                            text = "${s.refPrefix}${item.ticketId.take(8).uppercase()}",
                             style = MonoMetricStyle,
                             color = InkTertiary
                         )
@@ -227,7 +243,7 @@ fun DetailScreen(
                         viewModel.exportSingleTicketPdf { shareIntent ->
                             runCatching {
                                 context.startActivity(
-                                    android.content.Intent.createChooser(shareIntent, "Share Ticket PDF")
+                                    android.content.Intent.createChooser(shareIntent, s.shareTicketPdf)
                                 )
                             }
                         }
@@ -235,7 +251,7 @@ fun DetailScreen(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.PictureAsPdf,
-                        contentDescription = "Export Ticket PDF",
+                        contentDescription = s.exportTicketPdf,
                         tint = Terracotta
                     )
                 }
@@ -299,7 +315,11 @@ fun DetailScreen(
                                 )
                         )
                         Text(
-                            text = if (scale > 1.05f) "${(scale * 100).roundToInt()}% · Double-tap to reset" else "Pinch or double-tap to inspect",
+                            text = if (scale > 1.05f) {
+                                String.format(Locale.US, s.zoomResetFmt, (scale * 100).roundToInt())
+                            } else {
+                                s.zoomHint
+                            },
                             style = MonoMetricStyle,
                             color = InkPrimary,
                             modifier = Modifier
@@ -313,7 +333,7 @@ fun DetailScreen(
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Icon(Icons.Rounded.Image, contentDescription = null, tint = InkTertiary, modifier = Modifier.size(38.dp))
                             Spacer(Modifier.height(6.dp))
-                            Text("No photo attached yet", color = InkSecondary, style = MaterialTheme.typography.bodyMedium)
+                            Text(s.noPhotoAttached, color = InkSecondary, style = MaterialTheme.typography.bodyMedium)
                         }
                     }
                 }
@@ -346,7 +366,7 @@ fun DetailScreen(
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Icon(Icons.Rounded.CloudOff, contentDescription = null, tint = Ochre, modifier = Modifier.size(12.dp))
-                            Text("HQ pending", style = MaterialTheme.typography.labelMedium, color = Ochre)
+                            Text(s.hqPending, style = MaterialTheme.typography.labelMedium, color = Ochre)
                         }
                     }
                 }
@@ -380,7 +400,7 @@ fun DetailScreen(
                                 .padding(horizontal = 13.dp, vertical = 11.dp)
                         ) {
                             Text(
-                                text = "ACTION REQUIRED",
+                                text = s.actionRequiredHeader,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = accent
                             )
@@ -403,7 +423,7 @@ fun DetailScreen(
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         Text(
-                            text = "FIELD METADATA",
+                            text = s.fieldMetadataHeader,
                             style = MaterialTheme.typography.labelSmall,
                             color = InkTertiary,
                             modifier = Modifier
@@ -413,31 +433,31 @@ fun DetailScreen(
                         )
                         HorizontalDivider(thickness = 0.75.dp, color = HairlineBorder)
 
-                        MetadataRow("Location", item.locationHint)
+                        MetadataRow(s.metaLocation, item.locationHint)
                         RowDivider()
                         val compassLabel = if (item.compassAzimuth != null && !item.compassCardinal.isNullOrBlank()) {
                             "${item.compassAzimuth.roundToInt()}° ${item.compassCardinal}"
                         } else {
-                            "Not recorded"
+                            s.metaNotRecorded
                         }
-                        MetadataRow("Bearing", compassLabel, icon = Icons.Rounded.Explore, isMono = true)
+                        MetadataRow(s.metaBearing, compassLabel, icon = Icons.Rounded.Explore, isMono = true)
                         RowDivider()
                         val gpsLabel = if (item.latitude != null && item.longitude != null) {
                             String.format(Locale.US, "%.6f, %.6f", item.latitude, item.longitude)
                         } else {
-                            "No GPS fix (underground)"
+                            s.metaNoGpsUnderground
                         }
-                        MetadataRow("Coordinates", gpsLabel, icon = Icons.Rounded.LocationOn, isMono = true)
+                        MetadataRow(s.metaCoordinates, gpsLabel, icon = Icons.Rounded.LocationOn, isMono = true)
                         RowDivider()
-                        val creatorRoleSuffix = item.createdByRole?.let { " · ${UserRole.fromRaw(it).displayLabel}" }.orEmpty()
-                        MetadataRow("Recorded By", "${item.createdByUserName}$creatorRoleSuffix")
+                        val creatorRoleSuffix = item.createdByRole?.let { " · ${s.roleLabel(UserRole.fromRaw(it))}" }.orEmpty()
+                        MetadataRow(s.metaRecordedBy, "${item.createdByUserName}$creatorRoleSuffix")
                         item.createdByBadge?.let { badge ->
                             RowDivider()
-                            MetadataRow("Signer Badge", badge, isMono = true)
+                            MetadataRow(s.metaSignerBadge, badge, isMono = true)
                         }
                         item.siteCode?.takeIf { it.isNotBlank() }?.let { code ->
                             RowDivider()
-                            MetadataRow("Site Code", code, isMono = true)
+                            MetadataRow(s.metaSiteCode, code, isMono = true)
                         }
                         RowDivider()
                         Row(
@@ -447,25 +467,25 @@ fun DetailScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Creation Integrity", style = MaterialTheme.typography.bodyMedium, color = InkTertiary)
+                            Text(s.metaCreationIntegrity, style = MaterialTheme.typography.bodyMedium, color = InkTertiary)
                             SignatureStatusBadge(verification = SignatureVerification.fromRaw(item.signatureVerified))
                         }
                         RowDivider()
-                        MetadataRow("Created", dateFormat.format(Date(item.createdAtEpochMs)), isMono = true)
+                        MetadataRow(s.metaCreated, dateFormat.format(Date(item.createdAtEpochMs)), isMono = true)
                         RowDivider()
-                        MetadataRow("Updated", dateFormat.format(Date(item.updatedAtEpochMs)), isMono = true)
+                        MetadataRow(s.metaUpdated, dateFormat.format(Date(item.updatedAtEpochMs)), isMono = true)
                         RowDivider()
                         MetadataRow(
-                            "Source",
-                            if (item.receivedViaMesh) "Synced via local mesh" else "Captured on device"
+                            s.metaSource,
+                            if (item.receivedViaMesh) s.metaSourceMesh else s.metaSourceDevice
                         )
                         item.resolvedByUserName?.let { resolver ->
-                            val resRoleSuffix = item.resolvedByRole?.let { " · ${UserRole.fromRaw(it).displayLabel}" }.orEmpty()
+                            val resRoleSuffix = item.resolvedByRole?.let { " · ${s.roleLabel(UserRole.fromRaw(it))}" }.orEmpty()
                             RowDivider()
-                            MetadataRow("Signed Off By", "$resolver$resRoleSuffix")
+                            MetadataRow(s.metaSignedOffBy, "$resolver$resRoleSuffix")
                             item.resolvedByBadge?.let { rBadge ->
                                 RowDivider()
-                                MetadataRow("Approval Badge", rBadge, isMono = true)
+                                MetadataRow(s.metaApprovalBadge, rBadge, isMono = true)
                             }
                             RowDivider()
                             Row(
@@ -475,13 +495,13 @@ fun DetailScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("Approval Integrity", style = MaterialTheme.typography.bodyMedium, color = InkTertiary)
+                                Text(s.metaApprovalIntegrity, style = MaterialTheme.typography.bodyMedium, color = InkTertiary)
                                 SignatureStatusBadge(verification = SignatureVerification.fromRaw(item.resolutionVerified))
                             }
                         }
                         item.photoSha256?.let { sha ->
                             RowDivider()
-                            MetadataRow("Photo Digest", "${sha.take(16)}…", isMono = true)
+                            MetadataRow(s.metaPhotoDigest, "${sha.take(16)}…", isMono = true)
                         }
                     }
                 }
@@ -503,7 +523,7 @@ fun DetailScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Voice Note & AI Summary",
+                                text = s.voiceAndSummaryTitle,
                                 style = MaterialTheme.typography.titleSmall,
                                 color = InkPrimary
                             )
@@ -528,10 +548,10 @@ fun DetailScreen(
                                         .background(SandstoneWell, RoundedCornerShape(10.dp))
                                         .padding(12.dp)
                                 ) {
-                                    Text("ORIGINAL VOICE TRANSCRIPT", style = MaterialTheme.typography.labelSmall, color = InkTertiary)
+                                    Text(s.originalVoiceTranscriptHeader, style = MaterialTheme.typography.labelSmall, color = InkTertiary)
                                     Spacer(Modifier.height(4.dp))
                                     Text(
-                                        text = item.rawTranscript.ifBlank { "No voice transcript recorded." },
+                                        text = item.rawTranscript.ifBlank { s.noVoiceTranscript },
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = InkSecondary
                                     )
@@ -543,7 +563,7 @@ fun DetailScreen(
                                         .border(0.75.dp, HairlineBorder, RoundedCornerShape(10.dp))
                                         .padding(12.dp)
                                 ) {
-                                    Text("STRUCTURED TECHNICAL SUMMARY", style = MaterialTheme.typography.labelSmall, color = Terracotta)
+                                    Text(s.structuredSummaryHeader, style = MaterialTheme.typography.labelSmall, color = Terracotta)
                                     Spacer(Modifier.height(4.dp))
                                     Text(
                                         text = item.description,
@@ -576,7 +596,7 @@ fun DetailScreen(
                             Icon(Icons.Rounded.CheckCircle, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                text = if (activeProfile?.hasPin == true) "Sign Off with PIN & Resolve" else "Mark Resolved & Sign Off",
+                                text = if (activeProfile?.hasPin == true) s.signOffWithPinResolve else s.markResolvedSignOff,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -598,7 +618,7 @@ fun DetailScreen(
                                 ) {
                                     activeProfile?.let { RoleBadge(role = UserRole.fromRaw(it.role)) }
                                     Text(
-                                        text = "Supervisor approval required to resolve",
+                                        text = s.supervisorRequiredToResolve,
                                         style = MaterialTheme.typography.labelLarge,
                                         color = InkPrimary
                                     )
@@ -615,7 +635,7 @@ fun DetailScreen(
                                 ) {
                                     Icon(Icons.Rounded.SwitchAccount, contentDescription = null, tint = Ochre, modifier = Modifier.size(17.dp))
                                     Spacer(Modifier.width(6.dp))
-                                    Text("Switch to Supervisor Profile")
+                                    Text(s.switchToSupervisor)
                                 }
                             }
                         }
@@ -636,7 +656,7 @@ fun DetailScreen(
                         ) {
                             Icon(Icons.Rounded.Engineering, contentDescription = null, tint = Ochre, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text("Mark In Progress")
+                            Text(s.markInProgress)
                         }
                     }
                 } else {
@@ -657,12 +677,13 @@ fun DetailScreen(
                             Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = Forest)
                             Column {
                                 Text(
-                                    text = "Resolved & Signed Off",
+                                    text = s.resolvedAndSignedOff,
                                     color = ForestDeep,
                                     style = MaterialTheme.typography.titleSmall
                                 )
+                                val approverText = "${item.resolvedByUserName ?: s.roleSupervisor}${item.resolvedByBadge?.let { " · $it" }.orEmpty()}"
                                 Text(
-                                    text = "Approved by ${item.resolvedByUserName ?: "Supervisor"}${item.resolvedByBadge?.let { " · $it" }.orEmpty()}",
+                                    text = String.format(Locale.US, s.approvedByFmt, approverText),
                                     color = Forest,
                                     style = MaterialTheme.typography.bodyMedium
                                 )
@@ -686,7 +707,7 @@ fun DetailScreen(
                         ) {
                             Icon(Icons.Rounded.Replay, contentDescription = null, tint = InkSecondary, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text("Reopen Ticket")
+                            Text(s.reopenTicket)
                         }
                     }
                 }

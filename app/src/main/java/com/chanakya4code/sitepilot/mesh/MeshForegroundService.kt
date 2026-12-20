@@ -14,21 +14,26 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import com.chanakya4code.sitepilot.SitePilotApplication
 import com.chanakya4code.sitepilot.MainActivity
+import com.chanakya4code.sitepilot.ui.i18n.stringsFor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 class MeshForegroundService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var peerCountJob: Job? = null
 
-    private val meshManager by lazy {
-        (application as SitePilotApplication).container.meshManager
+    private val container by lazy {
+        (application as SitePilotApplication).container
     }
+
+    private val meshManager by lazy { container.meshManager }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -81,14 +86,18 @@ class MeshForegroundService : Service() {
     private fun observePeerCountForNotification() {
         if (peerCountJob != null) return
         peerCountJob = serviceScope.launch {
-            meshManager.peers.collectLatest { peers ->
+            combine(
+                meshManager.peers,
+                container.identityPreferences.appLanguage
+            ) { peers, lang -> peers.size to lang }.collectLatest { (count, _) ->
                 val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                manager.notify(NOTIFICATION_ID, buildNotification(peers.size))
+                manager.notify(NOTIFICATION_ID, buildNotification(count))
             }
         }
     }
 
     private fun buildNotification(peerCount: Int): Notification {
+        val strings = stringsFor(container.identityPreferences.appLanguage.value)
         val openAppIntent = PendingIntent.getActivity(
             this,
             100,
@@ -106,18 +115,18 @@ class MeshForegroundService : Service() {
         )
 
         val contentText = if (peerCount == 0) {
-            "Scanning nearby crew phones offline (P2P_CLUSTER)"
+            strings.notifScanning
         } else {
-            "Connected to $peerCount peer(s) — store-and-forward active"
+            String.format(Locale.US, strings.notifConnectedFmt, peerCount)
         }
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_data_bluetooth)
-            .setContentTitle("SitePilot Offline Sync Active")
+            .setContentTitle(strings.notifTitle)
             .setContentText(contentText)
             .setOngoing(true)
             .setContentIntent(openAppIntent)
-            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Pause", stopIntent)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, strings.notifPause, stopIntent)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build()
     }
@@ -129,15 +138,18 @@ class MeshForegroundService : Service() {
         const val ACTION_STOP = "com.chanakya4code.sitepilot.action.STOP_MESH"
 
         fun ensureNotificationChannel(context: Context) {
+            val strings = stringsFor(
+                (context.applicationContext as SitePilotApplication).container.identityPreferences.appLanguage.value
+            )
             val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             val existing = manager.getNotificationChannel(CHANNEL_ID)
             if (existing == null) {
                 val channel = NotificationChannel(
                     CHANNEL_ID,
-                    "SitePilot P2P Sync",
+                    strings.notifChannelName,
                     NotificationManager.IMPORTANCE_LOW
                 ).apply {
-                    description = "Keeps offline Nearby Connections sync running while screen is locked."
+                    description = strings.notifChannelDesc
                     setShowBadge(false)
                 }
                 manager.createNotificationChannel(channel)

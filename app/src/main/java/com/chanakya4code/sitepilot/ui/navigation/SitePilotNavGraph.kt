@@ -32,8 +32,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DeviceHub
-import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Insights
+import androidx.compose.material.icons.rounded.SwitchAccount
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.CircularProgressIndicator
@@ -74,13 +74,15 @@ import com.chanakya4code.sitepilot.ui.capture.CaptureScreen
 import com.chanakya4code.sitepilot.ui.capture.CaptureViewModel
 import com.chanakya4code.sitepilot.ui.components.ProofHudBar
 import com.chanakya4code.sitepilot.ui.components.RadioWarningBanner
+import com.chanakya4code.sitepilot.ui.components.tactileClickable
 import com.chanakya4code.sitepilot.ui.detail.DetailScreen
 import com.chanakya4code.sitepilot.ui.detail.DetailViewModel
 import com.chanakya4code.sitepilot.ui.feed.FeedScreen
 import com.chanakya4code.sitepilot.ui.feed.FeedViewModel
+import com.chanakya4code.sitepilot.ui.i18n.AppLanguageDropdownButton
+import com.chanakya4code.sitepilot.ui.i18n.LocalAppStrings
 import com.chanakya4code.sitepilot.ui.profile.AccountSwitcherSheet
 import com.chanakya4code.sitepilot.ui.profile.PinPromptDialog
-import com.chanakya4code.sitepilot.ui.profile.ProfileAvatar
 import com.chanakya4code.sitepilot.ui.profile.ProfileEditorDialog
 import com.chanakya4code.sitepilot.ui.profile.ProfileOnboardingScreen
 import com.chanakya4code.sitepilot.ui.radar.MeshRadarScreen
@@ -98,6 +100,7 @@ import com.chanakya4code.sitepilot.ui.theme.Terracotta
 import com.chanakya4code.sitepilot.ui.theme.TerracottaBorder
 import com.chanakya4code.sitepilot.ui.theme.TerracottaTint
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 object SitePilotRoutes {
     const val FEED = "feed"
@@ -120,6 +123,8 @@ fun SitePilotAppShell(
     val activeProfile by container.profileRepository.activeProfile.collectAsStateWithLifecycle()
     val allProfiles by container.profileRepository.profiles.collectAsStateWithLifecycle()
     val suggestedName by container.identityPreferences.inspectorName.collectAsStateWithLifecycle()
+    val appLanguage by container.identityPreferences.appLanguage.collectAsStateWithLifecycle()
+    val s = LocalAppStrings.current
 
     if (!isProfileLoaded) {
         Box(
@@ -137,6 +142,8 @@ fun SitePilotAppShell(
         ProfileOnboardingScreen(
             suggestedName = suggestedName,
             profileRepository = container.profileRepository,
+            selectedLanguage = appLanguage,
+            onSelectLanguage = container.identityPreferences::setAppLanguage,
             modifier = modifier
         )
         return
@@ -181,7 +188,11 @@ fun SitePilotAppShell(
                         when (val res = container.profileRepository.switchActiveProfile(target.profileId, null)) {
                             is ProfileActionResult.Success -> {
                                 showAccountSwitcher = false
-                                Toast.makeText(context, "Switched to ${res.value.displayName}", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(
+                                    context,
+                                    String.format(Locale.US, s.toastSwitchedFmt, res.value.displayName),
+                                    Toast.LENGTH_SHORT
+                                ).show()
                             }
                             is ProfileActionResult.Error -> {
                                 Toast.makeText(context, res.message, Toast.LENGTH_SHORT).show()
@@ -212,7 +223,11 @@ fun SitePilotAppShell(
                     scope.launch {
                         when (val res = container.profileRepository.deleteProfile(target.profileId)) {
                             is ProfileActionResult.Success -> {
-                                Toast.makeText(context, "Removed ${target.displayName}", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(
+                                    context,
+                                    String.format(Locale.US, s.toastRemovedFmt, target.displayName),
+                                    Toast.LENGTH_SHORT
+                                ).show()
                             }
                             is ProfileActionResult.Error -> {
                                 Toast.makeText(context, res.message, Toast.LENGTH_SHORT).show()
@@ -265,7 +280,11 @@ fun SitePilotAppShell(
                             showEditorDialog = false
                             Toast.makeText(
                                 context,
-                                if (target == null) "Created & switched to ${res.value.displayName}" else "Profile updated",
+                                if (target == null) {
+                                    String.format(Locale.US, s.toastCreatedSwitchedFmt, res.value.displayName)
+                                } else {
+                                    s.toastProfileUpdated
+                                },
                                 Toast.LENGTH_SHORT
                             ).show()
                         }
@@ -279,19 +298,19 @@ fun SitePilotAppShell(
 
     pinTargetProfile?.let { target ->
         val title = if (pinAction == PinDialogAction.SWITCH) {
-            "Switch to ${target.displayName}"
+            String.format(Locale.US, s.switchToTitleFmt, target.displayName)
         } else {
-            "Remove ${target.displayName}"
+            String.format(Locale.US, s.removeProfileTitleFmt, target.displayName)
         }
         val subtitle = if (pinAction == PinDialogAction.SWITCH) {
-            "Enter PIN for ${target.displayName} (${UserRole.fromRaw(target.role).displayLabel})."
+            String.format(Locale.US, s.switchPinSubtitleFmt, target.displayName, s.roleLabel(UserRole.fromRaw(target.role)))
         } else {
-            "Confirm PIN before removing this local profile and its Keystore key."
+            s.removePinSubtitle
         }
         PinPromptDialog(
             title = title,
             subtitle = subtitle,
-            confirmLabel = if (pinAction == PinDialogAction.SWITCH) "Unlock" else "Remove",
+            confirmLabel = if (pinAction == PinDialogAction.SWITCH) s.unlock else s.remove,
             errorText = pinError,
             isBusy = pinBusy,
             onDismiss = {
@@ -306,7 +325,11 @@ fun SitePilotAppShell(
                         when (val res = container.profileRepository.switchActiveProfile(target.profileId, entered)) {
                             is ProfileActionResult.Success -> {
                                 pinTargetProfile = null
-                                Toast.makeText(context, "Switched to ${res.value.displayName}", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(
+                                    context,
+                                    String.format(Locale.US, s.toastSwitchedFmt, res.value.displayName),
+                                    Toast.LENGTH_SHORT
+                                ).show()
                             }
                             is ProfileActionResult.Error -> pinError = res.message
                         }
@@ -316,7 +339,11 @@ fun SitePilotAppShell(
                                 when (val del = container.profileRepository.deleteProfile(target.profileId)) {
                                     is ProfileActionResult.Success -> {
                                         pinTargetProfile = null
-                                        Toast.makeText(context, "Removed ${target.displayName}", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(
+                                            context,
+                                            String.format(Locale.US, s.toastRemovedFmt, target.displayName),
+                                            Toast.LENGTH_SHORT
+                                        ).show()
                                     }
                                     is ProfileActionResult.Error -> pinError = del.message
                                 }
@@ -344,8 +371,6 @@ fun SitePilotAppShell(
             .background(LinenCanvas)
     ) {
         if (currentRoute == SitePilotRoutes.FEED) {
-            val profile = activeProfile!!
-            val role = UserRole.fromRaw(profile.role)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -361,68 +386,55 @@ fun SitePilotAppShell(
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    // Account switching icon button + SitePilot title
                     Row(
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .tactileClickable(pressedScale = 0.97f) { showAccountSwitcher = true }
+                            .padding(end = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(36.dp)
-                                .background(Terracotta, RoundedCornerShape(10.dp)),
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(11.dp))
+                                .background(
+                                    Brush.linearGradient(
+                                        colors = listOf(Color(0xFFD9531E), Color(0xFFA83507))
+                                    )
+                                )
+                                .border(0.85.dp, Color.White.copy(alpha = 0.24f), RoundedCornerShape(11.dp)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.GridView,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(19.dp)
+                                imageVector = Icons.Rounded.SwitchAccount,
+                                contentDescription = s.switchAccountTitle,
+                                tint = Color(0xFFFFFBF5),
+                                modifier = Modifier.size(21.dp)
                             )
                         }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "SitePilot",
-                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                                color = InkPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            val siteText = profile.siteCode.ifBlank { "Open sync" }
-                            Text(
-                                text = "$siteText · Zero-Cloud",
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
-                                color = InkTertiary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+                        Text(
+                            text = "SitePilot",
+                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                            color = InkPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
 
-                    Spacer(Modifier.width(12.dp))
+                    Spacer(Modifier.width(10.dp))
 
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        // Uniform 36dp account switcher control
-                        Row(
-                            modifier = Modifier
-                                .height(36.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(CardSurface)
-                                .border(0.85.dp, HairlineBorder, RoundedCornerShape(10.dp))
-                                .clickable { showAccountSwitcher = true }
-                                .padding(start = 5.dp, end = 9.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            ProfileAvatar(name = profile.displayName, seed = profile.profileId, size = 26.dp)
-                            Text(
-                                text = role.shortCode,
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = InkPrimary
-                            )
-                        }
+                        // Uniform 36dp App Language switcher dropdown
+                        AppLanguageDropdownButton(
+                            selected = appLanguage,
+                            onSelect = container.identityPreferences::setAppLanguage
+                        )
 
                         // Uniform 36x36dp telemetry toggle (no IconButton min-size box expansion)
                         Box(
@@ -440,7 +452,7 @@ fun SitePilotAppShell(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Insights,
-                                contentDescription = "Toggle telemetry bar",
+                                contentDescription = s.toggleTelemetryBar,
                                 tint = if (showProofHud) Terracotta else InkSecondary,
                                 modifier = Modifier.size(19.dp)
                             )
@@ -475,7 +487,7 @@ fun SitePilotAppShell(
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.DeviceHub,
-                                    contentDescription = "Nearby Mesh",
+                                    contentDescription = s.nearbyMesh,
                                     tint = if (peers.isNotEmpty()) Forest else InkSecondary,
                                     modifier = Modifier.size(19.dp)
                                 )

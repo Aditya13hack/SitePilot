@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.core.content.edit
 import com.chanakya4code.sitepilot.data.model.EndpointIdentity
 import com.chanakya4code.sitepilot.data.model.UserRole
+import com.chanakya4code.sitepilot.ui.i18n.AppLanguage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,6 +39,16 @@ class IdentityPreferences(context: Context) {
         normalizeSiteCode(prefs.getString(KEY_ACTIVE_SITE_CODE, "").orEmpty())
     )
     val activeSiteCode: StateFlow<String> = _activeSiteCode.asStateFlow()
+
+    private val _appLanguage = MutableStateFlow(
+        AppLanguage.fromCode(prefs.getString(KEY_APP_LANGUAGE, AppLanguage.ENGLISH.code))
+    )
+    val appLanguage: StateFlow<AppLanguage> = _appLanguage.asStateFlow()
+
+    fun setAppLanguage(language: AppLanguage) {
+        prefs.edit { putString(KEY_APP_LANGUAGE, language.code) }
+        _appLanguage.value = language
+    }
 
     fun setActiveProfileSnapshot(
         profileId: String?,
@@ -80,6 +91,7 @@ class IdentityPreferences(context: Context) {
         private const val KEY_INSPECTOR_NAME = "inspector_name"
         private const val KEY_ACTIVE_ROLE = "active_role"
         private const val KEY_ACTIVE_SITE_CODE = "active_site_code"
+        private const val KEY_APP_LANGUAGE = "app_language"
 
         private val SITE_ALLOWED_REGEX = Regex("[^A-Z0-9_-]")
 

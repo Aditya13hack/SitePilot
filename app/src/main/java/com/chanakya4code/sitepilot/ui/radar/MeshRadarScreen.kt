@@ -80,6 +80,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.chanakya4code.sitepilot.data.model.PeerInfo
 import com.chanakya4code.sitepilot.data.model.UserRole
 import com.chanakya4code.sitepilot.mesh.PermissionHelper
+import com.chanakya4code.sitepilot.ui.i18n.LocalAppStrings
 import com.chanakya4code.sitepilot.ui.profile.ProfileAvatar
 import com.chanakya4code.sitepilot.ui.profile.RoleBadge
 import com.chanakya4code.sitepilot.ui.theme.CardSurface
@@ -123,6 +124,7 @@ fun MeshRadarScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val s = LocalAppStrings.current
     val activeProfile by viewModel.activeProfile.collectAsStateWithLifecycle()
     val allProfiles by viewModel.allProfiles.collectAsStateWithLifecycle()
     val isMeshRunning by viewModel.isMeshRunning.collectAsStateWithLifecycle()
@@ -143,7 +145,7 @@ fun MeshRadarScreen(
 
     LaunchedEffect(message) {
         message?.let {
-            snackbarHostState.showSnackbar(it)
+            snackbarHostState.showSnackbar(localizeRadarMessage(it, s))
             viewModel.consumeMessage()
         }
     }
@@ -168,11 +170,11 @@ fun MeshRadarScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = InkPrimary)
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = s.back, tint = InkPrimary)
                 }
                 Column {
-                    Text("Nearby Mesh & Reports", style = MaterialTheme.typography.titleMedium, color = InkPrimary)
-                    Text("Peer-to-peer sync diagnostics & PDF export", style = MaterialTheme.typography.bodyMedium, color = InkTertiary)
+                    Text(s.radarTitle, style = MaterialTheme.typography.titleMedium, color = InkPrimary)
+                    Text(s.radarSubtitle, style = MaterialTheme.typography.bodyMedium, color = InkTertiary)
                 }
             }
 
@@ -214,12 +216,12 @@ fun MeshRadarScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Local Mesh Sync",
+                                    text = s.localMeshSync,
                                     style = MaterialTheme.typography.titleSmall,
                                     color = InkPrimary
                                 )
                                 Text(
-                                    text = statusMessage,
+                                    text = s.meshStatusText(statusMessage),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = if (isMeshRunning && radioState.isMeshRadioReady) Forest else InkSecondary
                                 )
@@ -259,14 +261,14 @@ fun MeshRadarScreen(
                             ) {
                                 Icon(Icons.Rounded.Sync, contentDescription = null, modifier = Modifier.size(17.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("Sync Now", style = MaterialTheme.typography.labelLarge)
+                                Text(s.syncNow, style = MaterialTheme.typography.labelLarge)
                             }
                             Button(
                                 onClick = {
                                     viewModel.exportFullPdfReport { shareIntent ->
                                         runCatching {
                                             context.startActivity(
-                                                Intent.createChooser(shareIntent, "Share SitePilot PDF Report")
+                                                Intent.createChooser(shareIntent, s.shareFullPdfTitle)
                                             )
                                         }
                                     }
@@ -284,7 +286,7 @@ fun MeshRadarScreen(
                                     Icon(Icons.Rounded.PictureAsPdf, contentDescription = null, modifier = Modifier.size(17.dp))
                                 }
                                 Spacer(Modifier.width(6.dp))
-                                Text("Export PDF", style = MaterialTheme.typography.labelLarge)
+                                Text(s.exportPdf, style = MaterialTheme.typography.labelLarge)
                             }
                         }
                     }
@@ -324,14 +326,14 @@ fun MeshRadarScreen(
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
                                         Text(
-                                            text = activeProfile?.displayName ?: "No Profile",
+                                            text = activeProfile?.displayName ?: s.noProfile,
                                             style = MaterialTheme.typography.titleSmall,
                                             color = InkPrimary
                                         )
                                         activeProfile?.let { RoleBadge(role = UserRole.fromRaw(it.role)) }
                                     }
                                     val tradeLabel = activeProfile?.tradeOrTeam?.takeIf { it.isNotBlank() }?.let { "$it · " }.orEmpty()
-                                    val siteLabel = activeProfile?.siteCode?.takeIf { it.isNotBlank() }?.let { "Site $it" } ?: "Open sync"
+                                    val siteLabel = activeProfile?.siteCode?.takeIf { it.isNotBlank() }?.let { "${s.sitePrefix} $it" } ?: s.openSync
                                     Text(
                                         text = "$tradeLabel$siteLabel",
                                         style = MaterialTheme.typography.bodyMedium,
@@ -342,7 +344,7 @@ fun MeshRadarScreen(
                             if (activeProfile?.hasPin == true) {
                                 Icon(
                                     imageVector = Icons.Rounded.Lock,
-                                    contentDescription = "PIN protected",
+                                    contentDescription = s.pinProtected,
                                     tint = Forest,
                                     modifier = Modifier.size(17.dp)
                                 )
@@ -359,12 +361,12 @@ fun MeshRadarScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Keystore Badge: ${activeProfile?.badgeFingerprint ?: "—"}",
+                                text = String.format(Locale.US, s.keystoreBadgeFmt, activeProfile?.badgeFingerprint ?: "—"),
                                 style = MonoMetricStyle,
                                 color = InkPrimary
                             )
                             Text(
-                                text = "Device ${viewModel.deviceId}",
+                                text = String.format(Locale.US, s.devicePrefixFmt, viewModel.deviceId),
                                 style = MonoMetricStyle,
                                 color = InkTertiary
                             )
@@ -383,7 +385,7 @@ fun MeshRadarScreen(
                             ) {
                                 Icon(Icons.Rounded.SwitchAccount, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(5.dp))
-                                Text("Switch (${allProfiles.size})")
+                                Text(String.format(Locale.US, s.switchCountFmt, allProfiles.size))
                             }
                             OutlinedButton(
                                 onClick = onEditActiveProfile,
@@ -394,7 +396,7 @@ fun MeshRadarScreen(
                             ) {
                                 Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(5.dp))
-                                Text("Edit Profile")
+                                Text(s.editProfile)
                             }
                         }
                     }
@@ -416,9 +418,9 @@ fun MeshRadarScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("CONNECTED CREW", style = MaterialTheme.typography.labelSmall, color = InkTertiary)
+                            Text(s.connectedCrewHeader, style = MaterialTheme.typography.labelSmall, color = InkTertiary)
                             Text(
-                                text = "${peers.size} online",
+                                text = String.format(Locale.US, s.onlineCountFmt, peers.size),
                                 style = MonoMetricStyle.copy(fontWeight = FontWeight.SemiBold),
                                 color = if (peers.isNotEmpty()) Forest else InkTertiary
                             )
@@ -427,7 +429,7 @@ fun MeshRadarScreen(
 
                         if (peers.isEmpty()) {
                             Text(
-                                text = "No nearby devices connected yet. Keep Wi-Fi and Bluetooth on (Airplane Mode can stay enabled) within 10–30 m.",
+                                text = s.noPeersConnected,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = InkSecondary,
                                 modifier = Modifier.padding(14.dp)
@@ -470,29 +472,33 @@ fun MeshRadarScreen(
                                 horizontalArrangement = Arrangement.spacedBy(7.dp)
                             ) {
                                 Icon(Icons.Rounded.Memory, contentDescription = null, tint = Terracotta, modifier = Modifier.size(18.dp))
-                                Text("On-Device AI Runtimes", style = MaterialTheme.typography.titleSmall, color = InkPrimary)
+                                Text(s.aiRuntimesTitle, style = MaterialTheme.typography.titleSmall, color = InkPrimary)
                             }
                             IconButton(onClick = viewModel::refreshModelStatus, modifier = Modifier.size(28.dp)) {
-                                Icon(Icons.Rounded.Refresh, contentDescription = "Refresh status", tint = InkSecondary, modifier = Modifier.size(18.dp))
+                                Icon(Icons.Rounded.Refresh, contentDescription = s.refreshStatus, tint = InkSecondary, modifier = Modifier.size(18.dp))
                             }
                         }
 
                         ModelStatusTile(
-                            title = "Speech Recognition (Sherpa-ONNX)",
-                            ready = modelStatus.sttModelReady,
-                            subtitle = modelStatus.sttSummary
+                            title = s.sttTileTitle,
+                            ready = modelStatus.sttModelReady && modelStatus.sttIsMultilingual
                         )
                         ModelStatusTile(
-                            title = "Language Model (Gemma 3 1B-IT)",
-                            ready = modelStatus.llmModelReady,
-                            subtitle = if (modelStatus.llmModelReady) {
-                                "Provisioned (${modelStatus.llmFileSizeMb} MB)"
-                            } else {
-                                "Not pushed — deterministic extractor active"
-                            }
+                            title = s.llmTileTitle,
+                            ready = modelStatus.llmModelReady
                         )
 
-                        if (!modelStatus.llmModelReady || !modelStatus.sttModelReady) {
+                        if (!modelStatus.llmModelReady || !modelStatus.sttModelReady || !modelStatus.sttIsMultilingual) {
+                            val cmdTitle = if (modelStatus.llmModelReady && modelStatus.sttModelReady && !modelStatus.sttIsMultilingual) {
+                                s.upgradeMultilingualTitle
+                            } else {
+                                s.provisionViaAdbTitle
+                            }
+                            val cmdText = if (modelStatus.llmModelReady && modelStatus.sttModelReady && !modelStatus.sttIsMultilingual) {
+                                modelStatus.multilingualSttHelpCommand
+                            } else {
+                                modelStatus.adbPushCommand
+                            }
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -505,25 +511,25 @@ fun MeshRadarScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text("PROVISION VIA ADB", style = MaterialTheme.typography.labelSmall, color = InkSecondary)
+                                    Text(cmdTitle, style = MaterialTheme.typography.labelSmall, color = InkSecondary, modifier = Modifier.weight(1f))
                                     IconButton(
                                         onClick = {
                                             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                             cm.setPrimaryClip(
-                                                ClipData.newPlainText("SitePilot adb push", modelStatus.adbPushCommand)
+                                                ClipData.newPlainText("SitePilot adb push", cmdText)
                                             )
                                             scope.launch {
-                                                snackbarHostState.showSnackbar("Copied adb push command")
+                                                snackbarHostState.showSnackbar(s.copiedAdbCommand)
                                             }
                                         },
                                         modifier = Modifier.size(24.dp)
                                     ) {
-                                        Icon(Icons.Rounded.ContentCopy, contentDescription = "Copy command", tint = InkPrimary, modifier = Modifier.size(15.dp))
+                                        Icon(Icons.Rounded.ContentCopy, contentDescription = s.copyCommand, tint = InkPrimary, modifier = Modifier.size(15.dp))
                                     }
                                 }
                                 Spacer(Modifier.height(4.dp))
                                 Text(
-                                    text = modelStatus.adbPushCommand,
+                                    text = cmdText,
                                     style = MonoMetricStyle,
                                     color = InkPrimary
                                 )
@@ -548,10 +554,10 @@ fun MeshRadarScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("SYNC ACTIVITY LOG", style = MaterialTheme.typography.labelSmall, color = InkTertiary)
+                            Text(s.syncActivityLogHeader, style = MaterialTheme.typography.labelSmall, color = InkTertiary)
                             if (syncLogs.isNotEmpty()) {
                                 IconButton(onClick = viewModel::clearLogs, modifier = Modifier.size(32.dp)) {
-                                    Icon(Icons.Rounded.DeleteSweep, contentDescription = "Clear log", tint = InkSecondary, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Rounded.DeleteSweep, contentDescription = s.clearLog, tint = InkSecondary, modifier = Modifier.size(18.dp))
                                 }
                             } else {
                                 Spacer(Modifier.height(28.dp))
@@ -561,7 +567,7 @@ fun MeshRadarScreen(
 
                         if (syncLogs.isEmpty()) {
                             Text(
-                                text = "No sync events recorded yet.",
+                                text = s.noSyncEvents,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = InkTertiary,
                                 modifier = Modifier.padding(14.dp)
@@ -593,7 +599,7 @@ fun MeshRadarScreen(
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Text(
-                                                text = entry.eventType.replace("_", " "),
+                                                text = s.syncEventLabel(entry.eventType),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = fg,
                                                 modifier = Modifier
@@ -712,6 +718,7 @@ private fun FieldRangePlot(
 
 @Composable
 private fun PeerRow(peer: PeerInfo, fmt: SimpleDateFormat) {
+    val s = LocalAppStrings.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -728,7 +735,7 @@ private fun PeerRow(peer: PeerInfo, fmt: SimpleDateFormat) {
                 Text(peer.displayName, style = MaterialTheme.typography.titleSmall, color = InkPrimary)
                 RoleBadge(role = UserRole.fromRaw(peer.role), compact = true)
             }
-            val sitePart = peer.siteCode.ifBlank { "OPEN" }
+            val sitePart = peer.siteCode.ifBlank { s.openSyncTag }
             Text(
                 text = "${peer.deviceId} · $sitePart · ${peer.lastActivity}",
                 style = MonoMetricStyle,
@@ -737,7 +744,7 @@ private fun PeerRow(peer: PeerInfo, fmt: SimpleDateFormat) {
         }
         Column(horizontalAlignment = Alignment.End) {
             Text(
-                text = peer.status,
+                text = s.peerStatusText(peer.status),
                 style = MaterialTheme.typography.labelMedium,
                 color = Forest,
                 modifier = Modifier
@@ -751,18 +758,32 @@ private fun PeerRow(peer: PeerInfo, fmt: SimpleDateFormat) {
     }
 }
 
+private fun localizeRadarMessage(
+    raw: String,
+    s: com.chanakya4code.sitepilot.ui.i18n.AppStrings
+): String = when {
+    raw == "Grant Location, Bluetooth, and Nearby Wi-Fi permissions first." -> s.msgGrantMeshPermissions
+    raw == "No connected peers yet. Keep Wi-Fi & Bluetooth ON near another device." -> s.msgNoPeersToSync
+    raw.startsWith("Manifest broadcast triggered to ") -> {
+        val count = Regex("\\d+").find(raw)?.value?.toIntOrNull() ?: 0
+        String.format(Locale.US, s.msgManifestBroadcastFmt, count)
+    }
+    raw.startsWith("PDF export failed: ") ->
+        "${s.pdfExportFailedPrefix} ${raw.removePrefix("PDF export failed: ")}"
+    else -> raw
+}
+
 @Composable
 private fun ModelStatusTile(
     title: String,
-    ready: Boolean,
-    subtitle: String
+    ready: Boolean
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .background(if (ready) ForestTint else OchreTint, RoundedCornerShape(10.dp))
             .border(0.75.dp, if (ready) ForestBorder else OchreBorder, RoundedCornerShape(10.dp))
-            .padding(11.dp),
+            .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -772,13 +793,10 @@ private fun ModelStatusTile(
             tint = if (ready) Forest else Ochre,
             modifier = Modifier.size(19.dp)
         )
-        Column(modifier = Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.labelLarge, color = InkPrimary)
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (ready) ForestDeep else InkSecondary
-            )
-        }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelLarge,
+            color = if (ready) ForestDeep else InkPrimary
+        )
     }
 }

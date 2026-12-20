@@ -29,7 +29,7 @@ class MeshProtocolHandler(
     private val store: MeshTicketStore,
     private val transport: MeshTransport,
     private val localSiteCodeProvider: () -> String = { "" },
-    private val onTicketMerged: (ticketId: String) -> Unit = {}
+    private val onTicketMerged: (ticketId: String, sourceEndpointId: String) -> Unit = { _, _ -> }
 ) {
     private val json = Json {
         ignoreUnknownKeys = true
@@ -147,7 +147,7 @@ class MeshProtocolHandler(
                         eventType = SyncEventType.RECEIVED_TICKET,
                         details = "Synced: ${message.ticket.title}"
                     )
-                    onTicketMerged(message.ticket.ticketId)
+                    onTicketMerged(message.ticket.ticketId, endpointId)
                 }
             }
 

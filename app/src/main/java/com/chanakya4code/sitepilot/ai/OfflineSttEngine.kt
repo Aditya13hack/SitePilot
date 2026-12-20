@@ -18,7 +18,24 @@ import com.k2fsa.sherpa.onnx.OfflineTransducerModelConfig
 import com.k2fsa.sherpa.onnx.OfflineWhisperModelConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.util.Locale
+
+enum class SpeechLanguage(
+    val label: String,
+    val whisperLanguage: String,
+    val whisperTask: String,
+    val androidLocaleTag: String,
+    val inputHint: String
+) {
+    AUTO("Auto", "", "translate", "en-IN", "Auto-detect → English ticket"),
+    ENGLISH("English", "en", "transcribe", "en-IN", "English speech → English ticket"),
+    HINDI("Hindi", "hi", "translate", "hi-IN", "हिन्दी speech → English ticket"),
+    HINGLISH("Hinglish", "hi", "translate", "en-IN", "Hindi + English mix → English ticket"),
+    MARATHI("Marathi", "mr", "translate", "mr-IN", "मराठी speech → English ticket"),
+    KANNADA("Kannada", "kn", "translate", "kn-IN", "ಕನ್ನಡ speech → English ticket");
+
+    val requiresMultilingualModel: Boolean
+        get() = this != ENGLISH
+}
 
 enum class SttBackendKind(val label: String) {
     SHERPA_ONNX("Sherpa-ONNX"),
@@ -35,100 +52,137 @@ data class SttTranscription(
 interface OfflineSttEngine {
     val backendKind: SttBackendKind
     fun isReady(): Boolean
-    suspend fun transcribePcm(samples: FloatArray, sampleRateHz: Int): SttTranscription
+    suspend fun transcribePcm(
+        samples: FloatArray,
+        sampleRateHz: Int,
+        language: SpeechLanguage = SpeechLanguage.AUTO
+    ): SttTranscription
     fun release()
 }
 
 /**
- * Direct Sherpa-ONNX 2.0.4 offline recognizer loading ONNX models from filesDir/models/stt/.
- * Supports Whisper (e.g., tiny.en int8), Transducer, and SenseVoice layouts.
+ * Pure helper mapping user-selected speech language + model capability to Whisper flags.
+ * English-only `.en` models must stay on `language = ""`, `task = "transcribe"`.
+ * Multilingual models (`base`, `small`, `medium`, etc.) use `task = "translate"` for
+ * Auto / Hindi / Hinglish / Marathi so STT emits English text directly.
+ */
+object WhisperTaskConfig {
+    fun resolve(selected: SpeechLanguage, isEnglishOnlyModel: Boolean): Pair<String, String> =
+        if (isEnglishOnlyModel) {
+            "" to "transcribe"
+        } else {
+            selected.whisperLanguage to selected.whisperTask
+        }
+}
+
+/**
+ * Direct Sherpa-ONNX 2.0.4 offline recognizer loading multilingual Whisper Small (int8)
+ * models from filesDir/models/stt/. Intentionally ignores tiny / English-only `.en` models.
  */
 class SherpaOnnxSttEngine(context: Context) : OfflineSttEngine {
     private val appContext = context.applicationContext
     override val backendKind: SttBackendKind = SttBackendKind.SHERPA_ONNX
     private var recognizerRef: OfflineRecognizer? = null
+    private var recognizerLangKey: String? = null
 
-    override fun isReady(): Boolean {
-        val files = ModelLocations.sttDir(appContext).listFiles().orEmpty()
-        val hasTokens = files.any { it.name.equals("tokens.txt", ignoreCase = true) }
-        val hasEncoder = files.any { it.name.contains("encoder", true) && it.extension.equals("onnx", true) }
-        val hasDecoder = files.any { it.name.contains("decoder", true) && it.extension.equals("onnx", true) }
-        val hasSingle = files.any { it.extension.equals("onnx", true) }
-        return hasTokens && ((hasEncoder && hasDecoder) || hasSingle)
-    }
+    override fun isReady(): Boolean = ModelLocations.isMultilingualSttPresent(appContext)
 
-    override suspend fun transcribePcm(samples: FloatArray, sampleRateHz: Int): SttTranscription =
-        withContext(Dispatchers.Default) {
-            val started = SystemClock.elapsedRealtime()
-            if (samples.isEmpty()) {
-                return@withContext SttTranscription("", 0L, backendKind, "No audio samples recorded")
-            }
-            if (!isReady()) {
-                return@withContext SttTranscription(
-                    "",
-                    SystemClock.elapsedRealtime() - started,
-                    backendKind,
-                    "Sherpa-ONNX model files missing in files/models/stt/"
-                )
-            }
+    fun isMultilingualModelReady(): Boolean = ModelLocations.isMultilingualSttPresent(appContext)
 
-            try {
-                val recognizer = recognizerRef ?: createRecognizer(sampleRateHz).also {
-                    recognizerRef = it
-                }
-                val stream = recognizer.createStream()
-                try {
-                    stream.acceptWaveform(samples, sampleRateHz)
-                    recognizer.decode(stream)
-                    val text = recognizer.getResult(stream).text.trim()
-                    SttTranscription(
-                        text = text,
-                        latencyMs = SystemClock.elapsedRealtime() - started,
-                        backend = backendKind
-                    )
-                } finally {
-                    runCatching { stream.release() }
-                }
-            } catch (t: Throwable) {
-                release()
-                SttTranscription(
-                    text = "",
-                    latencyMs = SystemClock.elapsedRealtime() - started,
-                    backend = backendKind,
-                    error = t.message ?: "Sherpa-ONNX decoding failed"
-                )
-            }
+    override suspend fun transcribePcm(
+        samples: FloatArray,
+        sampleRateHz: Int,
+        language: SpeechLanguage
+    ): SttTranscription = withContext(Dispatchers.Default) {
+        val started = SystemClock.elapsedRealtime()
+        if (samples.isEmpty()) {
+            return@withContext SttTranscription("", 0L, backendKind, "No audio samples recorded")
         }
+        if (!isReady()) {
+            return@withContext SttTranscription(
+                "",
+                SystemClock.elapsedRealtime() - started,
+                backendKind,
+                "Sherpa-ONNX model files missing in files/models/stt/"
+            )
+        }
+
+        try {
+            val langKey = "${language.name}|${isMultilingualModelReady()}"
+            val recognizer = if (recognizerRef != null && recognizerLangKey == langKey) {
+                recognizerRef!!
+            } else {
+                release()
+                createRecognizer(sampleRateHz, language).also {
+                    recognizerRef = it
+                    recognizerLangKey = langKey
+                }
+            }
+            val stream = recognizer.createStream()
+            try {
+                stream.acceptWaveform(samples, sampleRateHz)
+                recognizer.decode(stream)
+                val text = recognizer.getResult(stream).text.trim()
+                SttTranscription(
+                    text = text,
+                    latencyMs = SystemClock.elapsedRealtime() - started,
+                    backend = backendKind
+                )
+            } finally {
+                runCatching { stream.release() }
+            }
+        } catch (t: Throwable) {
+            release()
+            SttTranscription(
+                text = "",
+                latencyMs = SystemClock.elapsedRealtime() - started,
+                backend = backendKind,
+                error = t.message ?: "Sherpa-ONNX decoding failed"
+            )
+        }
+    }
 
     override fun release() {
         val current = recognizerRef
         recognizerRef = null
+        recognizerLangKey = null
         if (current != null) {
             runCatching { current.release() }
         }
     }
 
-    private fun createRecognizer(sampleRateHz: Int): OfflineRecognizer {
+    private fun createRecognizer(
+        sampleRateHz: Int,
+        selectedLanguage: SpeechLanguage
+    ): OfflineRecognizer {
         val dir = ModelLocations.sttDir(appContext)
         val files = dir.listFiles().orEmpty()
-        val tokensFile = files.first { it.name.equals("tokens.txt", ignoreCase = true) }
+        val tokensFile = ModelLocations.findTokensFile(dir)
+            ?: error("Missing tokens.txt / small-tokens.txt in ${dir.absolutePath}")
 
-        val encoder = files
-            .filter { it.name.contains("encoder", true) && it.extension.equals("onnx", true) }
+        val eligibleOnnx = files.filter {
+            it.extension.equals("onnx", true) &&
+                !it.name.contains("tiny", ignoreCase = true) &&
+                !it.name.contains(".en", ignoreCase = true)
+        }
+
+        val encoder = eligibleOnnx
+            .filter { it.name.contains("encoder", true) }
+            .sortedByDescending { it.name.contains("small", true) }
             .sortedByDescending { it.name.contains("int8", true) }
             .firstOrNull()
-        val decoder = files
-            .filter { it.name.contains("decoder", true) && it.extension.equals("onnx", true) }
+        val decoder = eligibleOnnx
+            .filter { it.name.contains("decoder", true) }
+            .sortedByDescending { it.name.contains("small", true) }
             .sortedByDescending { it.name.contains("int8", true) }
             .firstOrNull()
-        val joiner = files
-            .filter { it.name.contains("joiner", true) && it.extension.equals("onnx", true) }
+        val joiner = eligibleOnnx
+            .filter { it.name.contains("joiner", true) }
             .sortedByDescending { it.name.contains("int8", true) }
             .firstOrNull()
-        val singleModel = files
+        val singleModel = eligibleOnnx
             .filter {
-                it.extension.equals("onnx", true) &&
-                    !it.name.contains("encoder", true) &&
+                !it.name.contains("encoder", true) &&
                     !it.name.contains("decoder", true) &&
                     !it.name.contains("joiner", true)
             }
@@ -137,7 +191,7 @@ class SherpaOnnxSttEngine(context: Context) : OfflineSttEngine {
 
         val modelConfig = OfflineModelConfig().apply {
             tokens = tokensFile.absolutePath
-            numThreads = 2
+            numThreads = 4
             provider = "cpu"
             debug = false
 
@@ -153,11 +207,15 @@ class SherpaOnnxSttEngine(context: Context) : OfflineSttEngine {
 
                 encoder != null && decoder != null -> {
                     val isEnglishOnly = encoder.name.contains(".en", ignoreCase = true)
+                    val (resolvedLang, resolvedTask) = WhisperTaskConfig.resolve(
+                        selected = selectedLanguage,
+                        isEnglishOnlyModel = isEnglishOnly
+                    )
                     whisper = OfflineWhisperModelConfig().apply {
                         this.encoder = encoder.absolutePath
                         this.decoder = decoder.absolutePath
-                        language = if (isEnglishOnly) "" else "en"
-                        task = "transcribe"
+                        language = resolvedLang
+                        task = resolvedTask
                     }
                     modelType = "whisper"
                 }
@@ -187,8 +245,7 @@ class SherpaOnnxSttEngine(context: Context) : OfflineSttEngine {
 
 /**
  * Fallback offline STT powered by Android's built-in SpeechRecognizer with
- * EXTRA_PREFER_OFFLINE enabled. Always runs on the main thread and destroys itself
- * immediately after each utterance finishes.
+ * EXTRA_PREFER_OFFLINE enabled. Passes the selected locale (en-IN / hi-IN / mr-IN).
  */
 class AndroidOfflineSttFallback(context: Context) : OfflineSttEngine {
     private val appContext = context.applicationContext
@@ -200,15 +257,19 @@ class AndroidOfflineSttFallback(context: Context) : OfflineSttEngine {
 
     override fun isReady(): Boolean = SpeechRecognizer.isRecognitionAvailable(appContext)
 
-    override suspend fun transcribePcm(samples: FloatArray, sampleRateHz: Int): SttTranscription =
-        SttTranscription(
-            text = "",
-            latencyMs = 0L,
-            backend = backendKind,
-            error = "Android SpeechRecognizer captures directly from the microphone"
-        )
+    override suspend fun transcribePcm(
+        samples: FloatArray,
+        sampleRateHz: Int,
+        language: SpeechLanguage
+    ): SttTranscription = SttTranscription(
+        text = "",
+        latencyMs = 0L,
+        backend = backendKind,
+        error = "Android SpeechRecognizer captures directly from the microphone"
+    )
 
     fun startListening(
+        language: SpeechLanguage = SpeechLanguage.AUTO,
         onPartial: (String) -> Unit,
         onFinished: (SttTranscription) -> Unit
     ) {
@@ -289,7 +350,7 @@ class AndroidOfflineSttFallback(context: Context) : OfflineSttEngine {
                     RecognizerIntent.EXTRA_LANGUAGE_MODEL,
                     RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
                 )
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, language.androidLocaleTag)
                 putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
@@ -341,7 +402,7 @@ class AndroidOfflineSttFallback(context: Context) : OfflineSttEngine {
         SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "No speech detected"
         SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED,
         SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE ->
-            "Offline language pack missing — type note manually"
+            "Offline language pack missing — push multilingual Whisper or type manually"
         else -> "Offline speech unavailable (code $code) — type note manually"
     }
 }

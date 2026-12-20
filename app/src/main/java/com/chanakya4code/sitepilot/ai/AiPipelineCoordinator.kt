@@ -57,16 +57,20 @@ class AiPipelineCoordinator(
     val metrics: StateFlow<AiMetrics> = _metrics.asStateFlow()
 
     private var activeSttMode: SttBackendKind? = null
+    private var activeLanguage: SpeechLanguage = SpeechLanguage.AUTO
 
     fun currentSttBackend(): SttBackendKind =
         if (sherpaEngine.isReady()) SttBackendKind.SHERPA_ONNX else SttBackendKind.ANDROID_OFFLINE
 
+    fun isSttMultilingual(): Boolean = sherpaEngine.isMultilingualModelReady()
+
     fun isLlmModelReady(): Boolean = llmEngine.isModelFileReady()
 
-    fun startVoiceCapture() {
+    fun startVoiceCapture(language: SpeechLanguage = SpeechLanguage.AUTO) {
         cancelTimers()
         _partialTranscript.value = ""
         _elapsedSeconds.value = 0
+        activeLanguage = language
 
         val mode = currentSttBackend()
         activeSttMode = mode
@@ -77,7 +81,7 @@ class AiPipelineCoordinator(
             llmEngine.releaseAsync()
             val started = recorder.start { autoSamples ->
                 scope.launch {
-                    finishSherpaPipeline(autoSamples)
+                    finishSherpaPipeline(autoSamples, activeLanguage)
                 }
             }
             if (started.isFailure) {
@@ -95,6 +99,7 @@ class AiPipelineCoordinator(
             _metrics.value = _metrics.value.copy(activeLabel = "Listening")
             startElapsedTicker()
             androidFallbackStt.startListening(
+                language = language,
                 onPartial = { partial ->
                     _partialTranscript.value = partial
                 },
@@ -102,7 +107,7 @@ class AiPipelineCoordinator(
                     cancelTimers()
                     activeSttMode = null
                     scope.launch {
-                        handleTranscriptionComplete(transcription)
+                        handleTranscriptionComplete(transcription, activeLanguage)
                     }
                 }
             )
@@ -112,6 +117,7 @@ class AiPipelineCoordinator(
     fun stopVoiceCapture() {
         cancelTimers()
         val mode = activeSttMode ?: return
+        val lang = activeLanguage
         activeSttMode = null
         if (mode == SttBackendKind.SHERPA_ONNX) {
             activeJob?.cancel()
@@ -119,7 +125,7 @@ class AiPipelineCoordinator(
                 _stage.value = AiStage.Transcribing(SttBackendKind.SHERPA_ONNX)
                 _metrics.value = _metrics.value.copy(activeLabel = "STT")
                 val pcm = recorder.stopAndDrain()
-                finishSherpaPipeline(pcm)
+                finishSherpaPipeline(pcm, lang)
             }
         } else {
             _stage.value = AiStage.Transcribing(SttBackendKind.ANDROID_OFFLINE)
@@ -128,7 +134,10 @@ class AiPipelineCoordinator(
         }
     }
 
-    fun structureFromManualTranscript(transcript: String) {
+    fun structureFromManualTranscript(
+        transcript: String,
+        language: SpeechLanguage = SpeechLanguage.AUTO
+    ) {
         val cleaned = transcript.trim()
         if (cleaned.isEmpty()) {
             _stage.value = AiStage.Failed("Enter or record a note before running AI structuring.")
@@ -140,7 +149,8 @@ class AiPipelineCoordinator(
             runLlmPhase(
                 transcript = cleaned,
                 sttLatencyMs = 0L,
-                sttBackend = currentSttBackend()
+                sttBackend = currentSttBackend(),
+                language = language
             )
         }
     }
@@ -165,20 +175,24 @@ class AiPipelineCoordinator(
         _metrics.value = _metrics.value.copy(activeLabel = "Idle")
     }
 
-    private suspend fun finishSherpaPipeline(pcmSamples: FloatArray) {
+    private suspend fun finishSherpaPipeline(pcmSamples: FloatArray, language: SpeechLanguage) {
         cancelTimers()
         _stage.value = AiStage.Transcribing(SttBackendKind.SHERPA_ONNX)
         _metrics.value = _metrics.value.copy(activeLabel = "STT")
         val transcription = sherpaEngine.transcribePcm(
             samples = pcmSamples,
-            sampleRateHz = AudioRecorderManager.SAMPLE_RATE_HZ
+            sampleRateHz = AudioRecorderManager.SAMPLE_RATE_HZ,
+            language = language
         )
         // Always release Sherpa-ONNX native recognizer before starting LiteRT-LM.
         sherpaEngine.release()
-        handleTranscriptionComplete(transcription)
+        handleTranscriptionComplete(transcription, language)
     }
 
-    private suspend fun handleTranscriptionComplete(transcription: SttTranscription) {
+    private suspend fun handleTranscriptionComplete(
+        transcription: SttTranscription,
+        language: SpeechLanguage
+    ) {
         _metrics.value = _metrics.value.copy(lastSttLatencyMs = transcription.latencyMs)
         if (transcription.text.isBlank()) {
             _stage.value = AiStage.Failed(
@@ -191,18 +205,20 @@ class AiPipelineCoordinator(
         runLlmPhase(
             transcript = transcription.text,
             sttLatencyMs = transcription.latencyMs,
-            sttBackend = transcription.backend
+            sttBackend = transcription.backend,
+            language = language
         )
     }
 
     private suspend fun runLlmPhase(
         transcript: String,
         sttLatencyMs: Long,
-        sttBackend: SttBackendKind
+        sttBackend: SttBackendKind,
+        language: SpeechLanguage
     ) {
         _stage.value = AiStage.Structuring
         _metrics.value = _metrics.value.copy(activeLabel = "LLM")
-        val result = llmEngine.structureTicket(transcript)
+        val result = llmEngine.structureTicket(transcript, language)
         _metrics.value = AiMetrics(
             lastSttLatencyMs = sttLatencyMs,
             lastLlmLatencyMs = result.latencyMs,

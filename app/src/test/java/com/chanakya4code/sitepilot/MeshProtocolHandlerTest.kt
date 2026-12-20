@@ -181,4 +181,86 @@ class MeshProtocolHandlerTest {
         node.handler.handleIncomingBytes("ep-self", "Self", selfManifest) {}
         assertTrue(node.sentBytes.isEmpty())
     }
+
+    @Test
+    fun fourHopChain_relaysTicketAndLateArrivingPhotoFromP1ToP4_withoutLooping() = runTest {
+        val mergedCallbacks = mutableListOf<Pair<String, String>>()
+        fun createNode(id: String): FakeNode {
+            val base = FakeNode(id)
+            return base
+        }
+
+        val p1 = createNode("DEV1")
+        val p2 = createNode("DEV2")
+        val p3 = createNode("DEV3")
+        val p4 = createNode("DEV4")
+
+        val p2Handler = MeshProtocolHandler(
+            localDeviceId = p2.deviceId,
+            store = p2.store,
+            transport = p2.transport,
+            onTicketMerged = { ticketId, sourceEp -> mergedCallbacks.add(ticketId to sourceEp) }
+        )
+
+        val t = sampleTicket("chain-ticket", updatedAt = 10_000L, sha = "sha_chain")
+        p1.tickets[t.ticketId] = t
+        p1.photos[t.ticketId] = "sha_chain"
+
+        // Helper performing one manifest -> request -> ticket (+ optional photo) hop
+        suspend fun syncHop(
+            sender: FakeNode,
+            senderHandler: MeshProtocolHandler,
+            senderEpOnReceiver: String,
+            receiver: FakeNode,
+            receiverHandler: MeshProtocolHandler,
+            receiverEpOnSender: String
+        ) {
+            senderHandler.sendManifestTo(receiverEpOnSender, receiver.deviceId)
+            val manifestBytes = sender.sentBytes.removeAt(0).second
+            receiverHandler.handleIncomingBytes(senderEpOnReceiver, sender.deviceId, manifestBytes) {}
+            if (receiver.sentBytes.isEmpty()) return
+            val reqBytes = receiver.sentBytes.removeAt(0).second
+            senderHandler.handleIncomingBytes(receiverEpOnSender, receiver.deviceId, reqBytes) {}
+            if (sender.sentBytes.isNotEmpty()) {
+                val ticketBytes = sender.sentBytes.removeAt(0).second
+                receiverHandler.handleIncomingBytes(senderEpOnReceiver, sender.deviceId, ticketBytes) {}
+            }
+            if (sender.sentPhotos.isNotEmpty()) {
+                val (_, ticketId, sha) = sender.sentPhotos.removeAt(0)
+                receiver.photos[ticketId] = sha
+            }
+        }
+
+        // Phase 1: Ticket JSON arrives at P2 BEFORE P2's photo finishes saving
+        p1.handler.sendManifestTo("ep-p2", "P2")
+        val p1Manifest = p1.sentBytes.removeAt(0).second
+        p2Handler.handleIncomingBytes("ep-p1", "P1", p1Manifest) {}
+        val p2Req = p2.sentBytes.removeAt(0).second
+        p1.handler.handleIncomingBytes("ep-p2", "P2", p2Req) {}
+        val p1Ticket = p1.sentBytes.removeAt(0).second
+        val p1PhotoTriple = p1.sentPhotos.removeAt(0) // held back to simulate late photo arrival
+        p2Handler.handleIncomingBytes("ep-p1", "P1", p1Ticket) {}
+
+        // Confirm sourceEndpointId is passed so P2 won't bounce back to ep-p1
+        assertEquals(listOf("chain-ticket" to "ep-p1"), mergedCallbacks)
+
+        // Relay ticket-only P2 -> P3 -> P4 while P2 does not yet hold the photo
+        syncHop(p2, p2Handler, "ep-p2", p3, p3.handler, "ep-p3")
+        syncHop(p3, p3.handler, "ep-p3", p4, p4.handler, "ep-p4")
+        assertEquals("Leak chain-ticket", p4.tickets["chain-ticket"]?.title)
+        assertFalse(p4.photos.containsKey("chain-ticket"))
+
+        // Phase 2: Photo finishes arriving on P2 -> P2 re-advertises manifest -> P3 -> P4 get photo
+        p2.photos[p1PhotoTriple.second] = p1PhotoTriple.third
+        syncHop(p2, p2Handler, "ep-p2", p3, p3.handler, "ep-p3")
+        syncHop(p3, p3.handler, "ep-p3", p4, p4.handler, "ep-p4")
+        assertEquals("sha_chain", p3.photos["chain-ticket"])
+        assertEquals("sha_chain", p4.photos["chain-ticket"])
+
+        // Phase 3: Re-announcing from P4 back to P3 requests nothing (zero loop)
+        p4.handler.sendManifestTo("ep-p3", "P3")
+        val p4Manifest = p4.sentBytes.removeAt(0).second
+        p3.handler.handleIncomingBytes("ep-p4", "P4", p4Manifest) {}
+        assertTrue("P3 should not re-request already-synced ticket/photo", p3.sentBytes.isEmpty())
+    }
 }

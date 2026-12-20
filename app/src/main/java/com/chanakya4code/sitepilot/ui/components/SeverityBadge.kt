@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import com.chanakya4code.sitepilot.data.model.TicketCategory
 import com.chanakya4code.sitepilot.data.model.TicketSeverity
 import com.chanakya4code.sitepilot.data.model.TicketStatus
+import com.chanakya4code.sitepilot.ui.i18n.LocalAppStrings
 import com.chanakya4code.sitepilot.ui.theme.CatElectricalBg
 import com.chanakya4code.sitepilot.ui.theme.CatElectricalFg
 import com.chanakya4code.sitepilot.ui.theme.CatGeneralBg
@@ -89,6 +90,7 @@ fun SeverityBadge(
     severity: TicketSeverity,
     modifier: Modifier = Modifier
 ) {
+    val s = LocalAppStrings.current
     val accent = severityAccent(severity)
     val bg = severityContainer(severity)
     val border = severityBorder(severity)
@@ -106,7 +108,7 @@ fun SeverityBadge(
                 .background(accent, CircleShape)
         )
         Text(
-            text = severity.displayLabel,
+            text = s.severityLabel(severity),
             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
             color = accent
         )
@@ -118,9 +120,10 @@ fun CategoryPill(
     category: TicketCategory,
     modifier: Modifier = Modifier
 ) {
+    val s = LocalAppStrings.current
     val (fg, bg) = categoryColors(category)
     Text(
-        text = category.displayLabel,
+        text = s.categoryLabel(category),
         style = MaterialTheme.typography.labelMedium,
         color = fg,
         modifier = modifier
@@ -134,13 +137,14 @@ fun StatusPill(
     status: TicketStatus,
     modifier: Modifier = Modifier
 ) {
+    val s = LocalAppStrings.current
     val (fg, bg, border) = when (status) {
         TicketStatus.RESOLVED -> Triple(Forest, ForestTint, ForestBorder)
         TicketStatus.IN_PROGRESS -> Triple(Ochre, OchreTint, OchreBorder)
         TicketStatus.OPEN -> Triple(InkSecondary, SandstoneWell, HairlineBorder)
     }
     Text(
-        text = status.displayLabel,
+        text = s.statusLabel(status),
         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
         color = fg,
         modifier = modifier

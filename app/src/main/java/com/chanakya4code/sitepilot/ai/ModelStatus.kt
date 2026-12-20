@@ -6,12 +6,15 @@ import java.io.File
 data class LocalModelStatus(
     val sttDirPath: String,
     val sherpaAarPresent: Boolean,
+    val hasSttModelFiles: Boolean,
     val sttModelReady: Boolean,
+    val sttIsMultilingual: Boolean,
     val sttSummary: String,
     val llmModelPath: String,
     val llmModelReady: Boolean,
     val llmFileSizeMb: Long,
-    val adbPushCommand: String
+    val adbPushCommand: String,
+    val multilingualSttHelpCommand: String
 )
 
 object ModelLocations {
@@ -36,6 +39,41 @@ object ModelLocations {
         false
     }
 
+    fun findTokensFile(dir: File): File? {
+        val files = dir.listFiles().orEmpty()
+        return files.firstOrNull { it.name.equals("tokens.txt", ignoreCase = true) }
+            ?: files.firstOrNull { it.name.equals("small-tokens.txt", ignoreCase = true) }
+            ?: files.firstOrNull { it.name.endsWith("-tokens.txt", ignoreCase = true) }
+    }
+
+    fun isMultilingualSttPresent(context: Context): Boolean {
+        val dir = sttDir(context)
+        val files = dir.listFiles().orEmpty()
+        val hasTokens = findTokensFile(dir) != null
+        if (!hasTokens) return false
+        val encoders = files.filter {
+            it.name.contains("encoder", true) &&
+                it.extension.equals("onnx", true) &&
+                !it.name.contains("tiny", ignoreCase = true) &&
+                !it.name.contains(".en", ignoreCase = true)
+        }
+        val decoders = files.filter {
+            it.name.contains("decoder", true) &&
+                it.extension.equals("onnx", true) &&
+                !it.name.contains("tiny", ignoreCase = true) &&
+                !it.name.contains(".en", ignoreCase = true)
+        }
+        val singleModels = files.filter {
+            it.extension.equals("onnx", true) &&
+                !it.name.contains("encoder", true) &&
+                !it.name.contains("decoder", true) &&
+                !it.name.contains("joiner", true) &&
+                !it.name.contains("tiny", ignoreCase = true) &&
+                !it.name.contains(".en", ignoreCase = true)
+        }
+        return (encoders.isNotEmpty() && decoders.isNotEmpty()) || singleModels.isNotEmpty()
+    }
+
     fun inspectStatus(context: Context): LocalModelStatus {
         val pkg = context.applicationContext.packageName
         val llmFile = llmModelFile(context)
@@ -43,15 +81,23 @@ object ModelLocations {
         val aarPresent = isSherpaRuntimeAvailable()
 
         val sttFiles = sttFolder.listFiles().orEmpty()
-        val hasTokens = sttFiles.any { it.name.equals("tokens.txt", ignoreCase = true) }
-        val hasOnnx = sttFiles.any { it.extension.equals("onnx", ignoreCase = true) }
-        val sttReady = aarPresent && hasTokens && hasOnnx
+        val hasTokens = findTokensFile(sttFolder) != null
+        val hasMultilingualOnnx = isMultilingualSttPresent(context)
+        val hasAnyOnnx = sttFiles.any { it.extension.equals("onnx", ignoreCase = true) }
+        val sttReady = aarPresent && hasTokens && hasMultilingualOnnx
+        val isMultilingual = sttReady
 
         val sttSummary = when {
-            sttReady -> "Sherpa-ONNX active (${sttFiles.count { it.extension == "onnx" }} ONNX files)"
-            aarPresent && !hasOnnx -> "AAR loaded — push ONNX model + tokens.txt to models/stt/"
-            !aarPresent && hasOnnx -> "ONNX files found — add app/libs/sherpa-onnx.aar and rebuild"
-            else -> "Fallback active (Android offline SpeechRecognizer / manual input)"
+            sttReady ->
+                "Whisper Small active (EN / HI / Hinglish / MR / KN → EN)"
+            aarPresent && hasAnyOnnx && !hasMultilingualOnnx ->
+                "Legacy/English-only model ignored — push whisper-small (int8) + tokens.txt"
+            aarPresent && !hasAnyOnnx ->
+                "AAR loaded — push whisper-small (int8) + tokens.txt to models/stt/"
+            !aarPresent && hasAnyOnnx ->
+                "ONNX files found — add app/libs/sherpa-onnx.aar and rebuild"
+            else ->
+                "Fallback active (Android offline SpeechRecognizer / manual input)"
         }
 
         val llmReady = llmFile.isFile && llmFile.length() > 1024L * 1024L
@@ -61,19 +107,29 @@ object ModelLocations {
             appendLine("adb shell \"run-as $pkg mkdir -p files/models/llm files/models/stt\"")
             appendLine("adb push $LLM_FILE_NAME /data/local/tmp/")
             appendLine("adb shell \"run-as $pkg cp /data/local/tmp/$LLM_FILE_NAME files/models/llm/\"")
-            appendLine("adb push tiny.en-encoder.int8.onnx tiny.en-decoder.int8.onnx tokens.txt /data/local/tmp/")
-            append("adb shell \"run-as $pkg cp /data/local/tmp/tiny.en-encoder.int8.onnx /data/local/tmp/tiny.en-decoder.int8.onnx /data/local/tmp/tokens.txt files/models/stt/\"")
+            appendLine("adb push small-encoder.int8.onnx small-decoder.int8.onnx tokens.txt /data/local/tmp/")
+            append("adb shell \"run-as $pkg cp /data/local/tmp/small-encoder.int8.onnx /data/local/tmp/small-decoder.int8.onnx /data/local/tmp/tokens.txt files/models/stt/\"")
+        }
+
+        val multilingualCmd = buildString {
+            appendLine("# Provision multilingual Whisper Small int8 (EN + HI + Hinglish + MR + KN -> EN)")
+            appendLine("adb shell \"run-as $pkg rm -f files/models/stt/*.onnx files/models/stt/*tokens.txt\"")
+            appendLine("adb push small-encoder.int8.onnx small-decoder.int8.onnx tokens.txt /data/local/tmp/")
+            append("adb shell \"run-as $pkg cp /data/local/tmp/small-encoder.int8.onnx /data/local/tmp/small-decoder.int8.onnx /data/local/tmp/tokens.txt files/models/stt/\"")
         }
 
         return LocalModelStatus(
             sttDirPath = sttFolder.absolutePath,
             sherpaAarPresent = aarPresent,
+            hasSttModelFiles = hasTokens && hasAnyOnnx,
             sttModelReady = sttReady,
+            sttIsMultilingual = isMultilingual,
             sttSummary = sttSummary,
             llmModelPath = llmFile.absolutePath,
             llmModelReady = llmReady,
             llmFileSizeMb = llmSizeMb,
-            adbPushCommand = pushCmd
+            adbPushCommand = pushCmd,
+            multilingualSttHelpCommand = multilingualCmd
         )
     }
 }

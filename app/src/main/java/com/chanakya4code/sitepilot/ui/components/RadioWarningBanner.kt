@@ -31,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.chanakya4code.sitepilot.data.model.RadioState
 import com.chanakya4code.sitepilot.mesh.RadioStateChecker
+import com.chanakya4code.sitepilot.ui.i18n.LocalAppStrings
 import com.chanakya4code.sitepilot.ui.theme.CardSurface
 import com.chanakya4code.sitepilot.ui.theme.InkPrimary
 import com.chanakya4code.sitepilot.ui.theme.InkSecondary
@@ -46,6 +47,7 @@ fun RadioWarningBanner(
 ) {
     if (radioState.isMeshRadioReady) return
     val context = LocalContext.current
+    val s = LocalAppStrings.current
 
     Column(
         modifier = modifier
@@ -75,12 +77,12 @@ fun RadioWarningBanner(
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Local sync paused",
+                    text = s.localSyncPaused,
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                     color = InkPrimary
                 )
                 Text(
-                    text = "Enable Wi-Fi and Bluetooth to sync with nearby devices. Airplane Mode can remain on.",
+                    text = s.localSyncPausedBody,
                     style = MaterialTheme.typography.bodyMedium,
                     color = InkSecondary
                 )
@@ -101,7 +103,7 @@ fun RadioWarningBanner(
                 ) {
                     Icon(Icons.Rounded.Wifi, contentDescription = null, tint = Ochre, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Wi-Fi Settings", style = MaterialTheme.typography.labelLarge)
+                    Text(s.wifiSettings, style = MaterialTheme.typography.labelLarge)
                 }
             }
             if (!radioState.isBluetoothEnabled) {
@@ -117,7 +119,7 @@ fun RadioWarningBanner(
                 ) {
                     Icon(Icons.Rounded.Bluetooth, contentDescription = null, tint = Ochre, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Bluetooth", style = MaterialTheme.typography.labelLarge)
+                    Text(s.bluetooth, style = MaterialTheme.typography.labelLarge)
                 }
             }
         }

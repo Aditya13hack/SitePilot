@@ -64,6 +64,7 @@ import com.chanakya4code.sitepilot.data.local.UserProfileEntity
 import com.chanakya4code.sitepilot.data.model.SignatureVerification
 import com.chanakya4code.sitepilot.data.model.UserRole
 import com.chanakya4code.sitepilot.data.repository.IdentityPreferences
+import com.chanakya4code.sitepilot.ui.i18n.LocalAppStrings
 import com.chanakya4code.sitepilot.ui.theme.AvatarPalette
 import com.chanakya4code.sitepilot.ui.theme.CardSurface
 import com.chanakya4code.sitepilot.ui.theme.CriticalBorder
@@ -89,6 +90,7 @@ import com.chanakya4code.sitepilot.ui.theme.Terracotta
 import com.chanakya4code.sitepilot.ui.theme.TerracottaBorder
 import com.chanakya4code.sitepilot.ui.theme.TerracottaTint
 import kotlin.math.abs
+import java.util.Locale
 
 @Composable
 fun ProfileAvatar(
@@ -130,13 +132,14 @@ fun RoleBadge(
     compact: Boolean = false,
     modifier: Modifier = Modifier
 ) {
+    val s = LocalAppStrings.current
     val (fg, bg, bdr) = when (role) {
         UserRole.SUPERVISOR -> Triple(ForestDeep, ForestTint, ForestBorder)
         UserRole.ENGINEER -> Triple(Ochre, OchreTint, OchreBorder)
         UserRole.INSPECTOR -> Triple(InkSecondary, SandstoneWell, HairlineBorder)
     }
     Text(
-        text = if (compact) role.shortCode else role.displayLabel,
+        text = if (compact) s.roleShortLabel(role) else s.roleLabel(role),
         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
         color = fg,
         modifier = modifier
@@ -152,6 +155,7 @@ fun SignatureStatusBadge(
     compact: Boolean = false,
     modifier: Modifier = Modifier
 ) {
+    val s = LocalAppStrings.current
     val (icon, fg, bg, bdr) = when (verification) {
         SignatureVerification.VERIFIED ->
             Quad(Icons.Rounded.VerifiedUser, Forest, ForestTint, ForestBorder)
@@ -170,7 +174,7 @@ fun SignatureStatusBadge(
     ) {
         Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(if (compact) 11.dp else 13.dp))
         Text(
-            text = if (compact && verification == SignatureVerification.VERIFIED) "Signed" else verification.displayLabel,
+            text = s.signatureLabel(verification, compact = compact),
             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
             color = fg
         )
@@ -191,10 +195,13 @@ fun ProfileFormFields(
     onSiteCodeChange: (String) -> Unit,
     pin: String,
     onPinChange: (String) -> Unit,
-    pinLabel: String = "Local PIN (optional, 4–6 digits)",
-    pinHelper: String = "Protects account switching & Supervisor sign-off on shared phones.",
+    pinLabel: String? = null,
+    pinHelper: String? = null,
     modifier: Modifier = Modifier
 ) {
+    val s = LocalAppStrings.current
+    val resolvedPinLabel = pinLabel ?: s.pinOptionalLabel
+    val resolvedPinHelper = pinHelper ?: s.pinHelperDefault
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -202,8 +209,8 @@ fun ProfileFormFields(
         OutlinedTextField(
             value = displayName,
             onValueChange = { onDisplayNameChange(it.take(28)) },
-            label = { Text("Full Name *") },
-            placeholder = { Text("e.g., Arjun Mehta") },
+            label = { Text(s.fullNameRequired) },
+            placeholder = { Text(s.fullNamePlaceholder) },
             singleLine = true,
             colors = profileFieldColors(),
             shape = RoundedCornerShape(10.dp),
@@ -211,7 +218,7 @@ fun ProfileFormFields(
         )
 
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Role", style = MaterialTheme.typography.labelMedium, color = InkSecondary)
+            Text(s.roleLabel, style = MaterialTheme.typography.labelMedium, color = InkSecondary)
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 UserRole.entries.forEach { role ->
                     val selected = role == selectedRole
@@ -248,12 +255,12 @@ fun ProfileFormFields(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = role.displayLabel,
+                                text = s.roleLabel(role),
                                 style = MaterialTheme.typography.titleSmall,
                                 color = if (selected) accent else InkPrimary
                             )
                             Text(
-                                text = role.permissionSummary,
+                                text = s.roleSummary(role),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = InkSecondary
                             )
@@ -274,8 +281,8 @@ fun ProfileFormFields(
         OutlinedTextField(
             value = tradeOrTeam,
             onValueChange = { onTradeOrTeamChange(it.take(32)) },
-            label = { Text("Trade / Team (optional)") },
-            placeholder = { Text("e.g., Civil QA, Electrical, Plumbing") },
+            label = { Text(s.tradeTeamLabel) },
+            placeholder = { Text(s.tradeTeamPlaceholder) },
             singleLine = true,
             colors = profileFieldColors(),
             shape = RoundedCornerShape(10.dp),
@@ -286,15 +293,15 @@ fun ProfileFormFields(
             OutlinedTextField(
                 value = siteCode,
                 onValueChange = { onSiteCodeChange(IdentityPreferences.normalizeSiteCode(it)) },
-                label = { Text("Site / Crew Code (optional)") },
-                placeholder = { Text("e.g., SITE-B2 (blank = open sync)") },
+                label = { Text(s.siteCodeLabel) },
+                placeholder = { Text(s.siteCodePlaceholder) },
                 singleLine = true,
                 colors = profileFieldColors(),
                 shape = RoundedCornerShape(10.dp),
                 modifier = Modifier.fillMaxWidth()
             )
             Text(
-                text = "Only phones with the same site code (or both blank) sync with each other.",
+                text = s.siteCodeHelper,
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Normal),
                 color = InkTertiary
             )
@@ -304,7 +311,7 @@ fun ProfileFormFields(
             OutlinedTextField(
                 value = pin,
                 onValueChange = { input -> onPinChange(input.filter { it.isDigit() }.take(6)) },
-                label = { Text(pinLabel) },
+                label = { Text(resolvedPinLabel) },
                 singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
@@ -313,7 +320,7 @@ fun ProfileFormFields(
                 modifier = Modifier.fillMaxWidth()
             )
             Text(
-                text = pinHelper,
+                text = resolvedPinHelper,
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Normal),
                 color = InkTertiary
             )
@@ -325,12 +332,13 @@ fun ProfileFormFields(
 fun PinPromptDialog(
     title: String,
     subtitle: String,
-    confirmLabel: String = "Unlock",
+    confirmLabel: String? = null,
     errorText: String? = null,
     isBusy: Boolean = false,
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit
 ) {
+    val s = LocalAppStrings.current
     var entered by remember { mutableStateOf("") }
 
     AlertDialog(
@@ -348,7 +356,7 @@ fun PinPromptDialog(
                 OutlinedTextField(
                     value = entered,
                     onValueChange = { entered = it.filter { ch -> ch.isDigit() }.take(6) },
-                    label = { Text("Enter 4–6 digit PIN") },
+                    label = { Text(s.enterPinLabel) },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
@@ -371,13 +379,13 @@ fun PinPromptDialog(
                 if (isBusy) {
                     CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
                 } else {
-                    Text(confirmLabel)
+                    Text(confirmLabel ?: s.unlock)
                 }
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss, enabled = !isBusy) {
-                Text("Cancel", color = InkSecondary)
+                Text(s.cancel, color = InkSecondary)
             }
         }
     )
@@ -392,6 +400,7 @@ fun ProfileEditorDialog(
     onDismiss: () -> Unit,
     onSubmit: (name: String, role: UserRole, trade: String, siteCode: String, pinInput: String?) -> Unit
 ) {
+    val s = LocalAppStrings.current
     var name by remember(existing) { mutableStateOf(existing?.displayName.orEmpty()) }
     var role by remember(existing) { mutableStateOf(UserRole.fromRaw(existing?.role)) }
     var trade by remember(existing) { mutableStateOf(existing?.tradeOrTeam.orEmpty()) }
@@ -406,7 +415,7 @@ fun ProfileEditorDialog(
         containerColor = CardSurface,
         title = {
             Text(
-                text = if (existing == null) "Add Crew Profile" else "Edit Profile",
+                text = if (existing == null) s.addCrewProfileTitle else s.editProfileTitle,
                 style = MaterialTheme.typography.titleMedium,
                 color = InkPrimary
             )
@@ -430,17 +439,17 @@ fun ProfileEditorDialog(
                         clearPin = false
                         pin = it
                     },
-                    pinLabel = if (existing?.hasPin == true) "New PIN (blank keeps current)" else "Local PIN (optional, 4–6 digits)",
+                    pinLabel = if (existing?.hasPin == true) s.pinNewKeepLabel else s.pinOptionalLabel,
                     pinHelper = if (existing?.hasPin == true) {
-                        "Leave blank to keep existing PIN, or clear PIN below."
+                        s.pinNewKeepHelper
                     } else {
-                        "Stored locally as a salted PBKDF2 hash."
+                        s.pinPbkdf2Helper
                     }
                 )
                 if (existing?.hasPin == true) {
                     TextButton(onClick = { clearPin = true; pin = "" }) {
                         Text(
-                            text = if (clearPin) "PIN will be removed on save" else "Remove existing PIN",
+                            text = if (clearPin) s.pinWillBeRemoved else s.removeExistingPin,
                             color = CriticalCrimson
                         )
                     }
@@ -468,13 +477,13 @@ fun ProfileEditorDialog(
                 if (isBusy) {
                     CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
                 } else {
-                    Text(if (existing == null) "Create Profile" else "Save Changes")
+                    Text(if (existing == null) s.createProfileBtn else s.saveChangesBtn)
                 }
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss, enabled = !isBusy) {
-                Text("Cancel", color = InkSecondary)
+                Text(s.cancel, color = InkSecondary)
             }
         }
     )
@@ -491,6 +500,7 @@ fun AccountSwitcherSheet(
     onEditProfile: (UserProfileEntity) -> Unit,
     onDeleteProfile: (UserProfileEntity) -> Unit
 ) {
+    val s = LocalAppStrings.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -510,9 +520,9 @@ fun AccountSwitcherSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column {
-                    Text("Switch Account", style = MaterialTheme.typography.titleLarge, color = InkPrimary)
+                    Text(s.switchAccountTitle, style = MaterialTheme.typography.titleLarge, color = InkPrimary)
                     Text(
-                        text = "${profiles.size} local ${if (profiles.size == 1) "profile" else "profiles"} on this device",
+                        text = String.format(Locale.US, s.localProfileCountFmt, profiles.size),
                         style = MaterialTheme.typography.bodyMedium,
                         color = InkTertiary
                     )
@@ -528,7 +538,7 @@ fun AccountSwitcherSheet(
                 ) {
                     Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Add")
+                    Text(s.add)
                 }
             }
 
@@ -565,13 +575,13 @@ fun AccountSwitcherSheet(
                                     if (profile.hasPin) {
                                         Icon(
                                             imageVector = Icons.Rounded.Lock,
-                                            contentDescription = "PIN protected",
+                                            contentDescription = s.pinProtected,
                                             tint = InkTertiary,
                                             modifier = Modifier.size(13.dp)
                                         )
                                     }
                                 }
-                                val siteLabel = profile.siteCode.ifBlank { "Open sync" }
+                                val siteLabel = profile.siteCode.ifBlank { s.openSync }
                                 val tradePart = if (profile.tradeOrTeam.isNotBlank()) "${profile.tradeOrTeam} · " else ""
                                 Text(
                                     text = "$tradePart$siteLabel · ${profile.badgeFingerprint}",
@@ -582,17 +592,17 @@ fun AccountSwitcherSheet(
                             if (isActive) {
                                 Icon(
                                     imageVector = Icons.Rounded.CheckCircle,
-                                    contentDescription = "Active",
+                                    contentDescription = s.active,
                                     tint = Forest,
                                     modifier = Modifier.size(19.dp)
                                 )
                             }
                             IconButton(onClick = { onEditProfile(profile) }, modifier = Modifier.size(30.dp)) {
-                                Icon(Icons.Rounded.Edit, contentDescription = "Edit", tint = InkSecondary, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Rounded.Edit, contentDescription = s.edit, tint = InkSecondary, modifier = Modifier.size(16.dp))
                             }
                             if (profiles.size > 1) {
                                 IconButton(onClick = { onDeleteProfile(profile) }, modifier = Modifier.size(30.dp)) {
-                                    Icon(Icons.Rounded.DeleteOutline, contentDescription = "Remove", tint = CriticalCrimson, modifier = Modifier.size(16.dp))
+                                    Icon(Icons.Rounded.DeleteOutline, contentDescription = s.remove, tint = CriticalCrimson, modifier = Modifier.size(16.dp))
                                 }
                             }
                         }

@@ -4,7 +4,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,7 +20,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -45,6 +43,10 @@ import androidx.compose.ui.unit.dp
 import com.chanakya4code.sitepilot.data.model.UserRole
 import com.chanakya4code.sitepilot.data.repository.ProfileActionResult
 import com.chanakya4code.sitepilot.data.repository.ProfileRepository
+import com.chanakya4code.sitepilot.ui.components.SitePilotLogoMark
+import com.chanakya4code.sitepilot.ui.i18n.AppLanguage
+import com.chanakya4code.sitepilot.ui.i18n.AppLanguageDropdownButton
+import com.chanakya4code.sitepilot.ui.i18n.LocalAppStrings
 import com.chanakya4code.sitepilot.ui.theme.CardSurface
 import com.chanakya4code.sitepilot.ui.theme.CriticalBorder
 import com.chanakya4code.sitepilot.ui.theme.CriticalCrimson
@@ -66,9 +68,12 @@ import kotlinx.coroutines.launch
 fun ProfileOnboardingScreen(
     suggestedName: String,
     profileRepository: ProfileRepository,
+    selectedLanguage: AppLanguage,
+    onSelectLanguage: (AppLanguage) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val scope = rememberCoroutineScope()
+    val s = LocalAppStrings.current
     var displayName by remember(suggestedName) { mutableStateOf(suggestedName) }
     var role by remember { mutableStateOf(UserRole.SUPERVISOR) }
     var trade by remember { mutableStateOf("") }
@@ -93,44 +98,43 @@ fun ProfileOnboardingScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Row(
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .background(Terracotta, RoundedCornerShape(12.dp)),
-                contentAlignment = Alignment.Center
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.weight(1f)
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.GridView,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(24.dp)
-                )
+                SitePilotLogoMark(size = 46.dp)
+                Column {
+                    Text(
+                        text = "SitePilot",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = InkPrimary
+                    )
+                    Text(
+                        text = s.offlineIdentitySetup,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = InkSecondary
+                    )
+                }
             }
-            Column {
-                Text(
-                    text = "SitePilot",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = InkPrimary
-                )
-                Text(
-                    text = "Offline Identity Setup",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = InkSecondary
-                )
-            }
+            AppLanguageDropdownButton(
+                selected = selectedLanguage,
+                onSelect = onSelectLanguage
+            )
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                text = "Create your local profile",
+                text = s.createLocalProfileTitle,
                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                 color = InkPrimary
             )
             Text(
-                text = "No email, cloud account, or internet needed. Your device creates a hardware-backed Keystore key to sign every snag report and approval.",
+                text = s.createLocalProfileBody,
                 style = MaterialTheme.typography.bodyMedium,
                 color = InkSecondary
             )
@@ -147,7 +151,7 @@ fun ProfileOnboardingScreen(
         ) {
             Icon(Icons.Rounded.VerifiedUser, contentDescription = null, tint = Forest, modifier = Modifier.size(18.dp))
             Text(
-                text = "Sharing this phone across shifts? Add extra profiles anytime from the top profile badge.",
+                text = s.sharedPhoneHint,
                 style = MaterialTheme.typography.bodyMedium,
                 color = ForestDeep
             )
@@ -221,9 +225,9 @@ fun ProfileOnboardingScreen(
             if (isSaving) {
                 CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Generating keypair…")
+                Text(s.generatingKeypair)
             } else {
-                Text("Create Local ID & Continue", style = MaterialTheme.typography.titleSmall)
+                Text(s.createLocalIdContinue, style = MaterialTheme.typography.titleSmall)
             }
         }
 

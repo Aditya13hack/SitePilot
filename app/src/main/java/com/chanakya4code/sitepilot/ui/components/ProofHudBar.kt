@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.chanakya4code.sitepilot.data.model.TelemetryState
+import com.chanakya4code.sitepilot.ui.i18n.LocalAppStrings
 import com.chanakya4code.sitepilot.ui.theme.CardSurface
 import com.chanakya4code.sitepilot.ui.theme.CriticalCrimson
 import com.chanakya4code.sitepilot.ui.theme.Forest
@@ -44,6 +45,7 @@ fun ProofHudBar(
     telemetry: TelemetryState,
     modifier: Modifier = Modifier
 ) {
+    val s = LocalAppStrings.current
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -76,7 +78,7 @@ fun ProofHudBar(
                         .background(pillFg, CircleShape)
                 )
                 Text(
-                    text = if (offline) "Offline Verified" else "Radios Active",
+                    text = if (offline) s.offlineVerified else s.radiosActive,
                     style = MonoMetricStyle.copy(fontWeight = FontWeight.SemiBold),
                     color = pillFg
                 )
@@ -85,7 +87,7 @@ fun ProofHudBar(
             TelemetryDivider()
 
             MetricSegment(
-                label = "Peers",
+                label = s.hudPeers,
                 value = telemetry.connectedPeers.toString(),
                 valueColor = if (telemetry.connectedPeers > 0) Forest else InkPrimary
             )
@@ -95,10 +97,10 @@ fun ProofHudBar(
             val aiValue = if (telemetry.totalAiLatencyMs > 0L) {
                 "${telemetry.totalAiLatencyMs} ms"
             } else {
-                telemetry.activeAiLabel
+                s.aiActivityLabel(telemetry.activeAiLabel)
             }
             MetricSegment(
-                label = "AI",
+                label = s.hudAi,
                 value = aiValue,
                 valueColor = if (telemetry.totalAiLatencyMs > 0L) Terracotta else InkPrimary
             )
@@ -115,12 +117,12 @@ fun ProofHudBar(
             } else {
                 "—"
             }
-            MetricSegment(label = "Temp", value = tempText, valueColor = tempColor)
+            MetricSegment(label = s.hudTemp, value = tempText, valueColor = tempColor)
 
             TelemetryDivider()
 
             MetricSegment(
-                label = "RAM",
+                label = s.hudRam,
                 value = if (telemetry.appRamMb > 0) "${telemetry.appRamMb} MB" else "—",
                 valueColor = InkPrimary
             )

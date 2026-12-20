@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.chanakya4code.sitepilot.data.model.FeedFilter
 import com.chanakya4code.sitepilot.ui.components.TicketCard
+import com.chanakya4code.sitepilot.ui.i18n.LocalAppStrings
 import com.chanakya4code.sitepilot.ui.theme.CardSurface
 import com.chanakya4code.sitepilot.ui.theme.CriticalBorder
 import com.chanakya4code.sitepilot.ui.theme.CriticalCrimson
@@ -87,6 +88,7 @@ fun FeedScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val haptic = LocalHapticFeedback.current
+    val s = LocalAppStrings.current
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -107,7 +109,7 @@ fun FeedScreen(
                 icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
                 text = {
                     Text(
-                        text = "New Snag",
+                        text = s.newSnag,
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
                     )
                 }
@@ -136,7 +138,7 @@ fun FeedScreen(
                     horizontalArrangement = Arrangement.spacedBy(9.dp)
                 ) {
                     SummaryMetricTile(
-                        label = "Open",
+                        label = s.metricOpen,
                         value = state.openCount.toString(),
                         icon = Icons.AutoMirrored.Rounded.FactCheck,
                         accent = TerracottaDeep,
@@ -145,7 +147,7 @@ fun FeedScreen(
                         modifier = Modifier.weight(1f)
                     )
                     SummaryMetricTile(
-                        label = "Critical",
+                        label = s.metricCritical,
                         value = state.criticalOpenCount.toString(),
                         icon = Icons.Rounded.PriorityHigh,
                         accent = CriticalCrimson,
@@ -154,7 +156,7 @@ fun FeedScreen(
                         modifier = Modifier.weight(1f)
                     )
                     SummaryMetricTile(
-                        label = "Synced",
+                        label = s.metricSynced,
                         value = state.meshCount.toString(),
                         icon = Icons.Rounded.SyncAlt,
                         accent = ForestDeep,
@@ -176,7 +178,7 @@ fun FeedScreen(
                         onValueChange = viewModel::updateSearchQuery,
                         placeholder = {
                             Text(
-                                text = "Search by defect, zone, pillar, or trade",
+                                text = s.searchPlaceholder,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = InkTertiary
                             )
@@ -197,7 +199,7 @@ fun FeedScreen(
                                 IconButton(onClick = { viewModel.updateSearchQuery("") }) {
                                     Icon(
                                         imageVector = Icons.Rounded.Close,
-                                        contentDescription = "Clear search",
+                                        contentDescription = s.clearSearch,
                                         tint = InkSecondary
                                     )
                                 }
@@ -229,10 +231,11 @@ fun FeedScreen(
             ) {
                 FeedFilter.entries.forEach { filter ->
                     val selected = filter == state.selectedFilter
+                    val filterText = s.filterLabel(filter)
                     val label = if (filter == FeedFilter.ALL && state.totalCount > 0) {
-                        "${filter.label} (${state.totalCount})"
+                        "$filterText (${state.totalCount})"
                     } else {
-                        filter.label
+                        filterText
                     }
                     FilterChip(
                         selected = selected,
@@ -283,12 +286,12 @@ fun FeedScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "FIELD LOG",
+                        text = s.fieldLog,
                         style = MaterialTheme.typography.labelSmall,
                         color = InkTertiary
                     )
                     Text(
-                        text = "${state.tickets.size} ${if (state.tickets.size == 1) "record" else "records"}",
+                        text = "${state.tickets.size} ${if (state.tickets.size == 1) s.recordSingular else s.recordPlural}",
                         style = MaterialTheme.typography.labelSmall,
                         color = InkSecondary
                     )
@@ -377,6 +380,7 @@ private fun EmptyFeedState(
     isFiltered: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val s = LocalAppStrings.current
     Box(
         modifier = modifier.padding(horizontal = 24.dp, vertical = 20.dp),
         contentAlignment = Alignment.Center
@@ -413,17 +417,13 @@ private fun EmptyFeedState(
                 }
                 Spacer(Modifier.height(16.dp))
                 Text(
-                    text = if (isFiltered) "No matching records" else "No snag reports yet",
+                    text = if (isFiltered) s.emptyFilteredTitle else s.emptyDefaultTitle,
                     style = MaterialTheme.typography.titleMedium,
                     color = InkPrimary
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = if (isFiltered) {
-                        "Adjust your active filter or search term to view other inspection records."
-                    } else {
-                        "Record your first defect photo and voice note. Nearby crew devices automatically synchronize offline over Wi-Fi Direct and Bluetooth."
-                    },
+                    text = if (isFiltered) s.emptyFilteredBody else s.emptyDefaultBody,
                     style = MaterialTheme.typography.bodyMedium,
                     color = InkSecondary,
                     textAlign = TextAlign.Center

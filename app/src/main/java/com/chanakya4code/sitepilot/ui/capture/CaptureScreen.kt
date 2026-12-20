@@ -97,6 +97,7 @@ import com.chanakya4code.sitepilot.ui.components.severityAccent
 import com.chanakya4code.sitepilot.ui.components.severityBorder
 import com.chanakya4code.sitepilot.ui.components.severityContainer
 import com.chanakya4code.sitepilot.ui.components.tactileClickable
+import com.chanakya4code.sitepilot.ui.i18n.LocalAppStrings
 import com.chanakya4code.sitepilot.ui.theme.CardSurface
 import com.chanakya4code.sitepilot.ui.theme.CriticalBorder
 import com.chanakya4code.sitepilot.ui.theme.CriticalCrimson
@@ -136,6 +137,7 @@ fun CaptureScreen(
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val s = LocalAppStrings.current
     val state by viewModel.state.collectAsStateWithLifecycle()
     val aiStage by viewModel.aiStage.collectAsStateWithLifecycle()
     val partialTranscript by viewModel.partialTranscript.collectAsStateWithLifecycle()
@@ -200,14 +202,14 @@ fun CaptureScreen(
                     IconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "Back",
+                            contentDescription = s.back,
                             tint = InkPrimary
                         )
                     }
                     Column {
-                        Text("New Snag Report", style = MaterialTheme.typography.titleMedium, color = InkPrimary)
+                        Text(s.captureTitle, style = MaterialTheme.typography.titleMedium, color = InkPrimary)
                         Text(
-                            text = "Photo, compass & voice capture",
+                            text = s.captureSubtitle,
                             style = MaterialTheme.typography.bodyMedium,
                             color = InkTertiary
                         )
@@ -215,7 +217,7 @@ fun CaptureScreen(
                 }
                 val isGemma = state.llmModeLabel?.startsWith("Gemma") == true
                 Text(
-                    text = if (isGemma) "On-Device LLM" else "Offline Mode",
+                    text = if (isGemma) s.onDeviceLlm else s.offlineMode,
                     style = MaterialTheme.typography.labelMedium,
                     color = if (isGemma) Forest else Ochre,
                     modifier = Modifier
@@ -248,7 +250,7 @@ fun CaptureScreen(
                         photoFile != null -> {
                             AsyncImage(
                                 model = photoFile,
-                                contentDescription = "Captured defect",
+                                contentDescription = s.capturedDefect,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize()
                             )
@@ -289,7 +291,7 @@ fun CaptureScreen(
                             ) {
                                 Icon(Icons.Rounded.Refresh, contentDescription = null, tint = Terracotta, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(5.dp))
-                                Text("Retake")
+                                Text(s.retake)
                             }
                         }
 
@@ -297,7 +299,7 @@ fun CaptureScreen(
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 CircularProgressIndicator(color = Terracotta, strokeWidth = 2.5.dp)
                                 Spacer(Modifier.height(10.dp))
-                                Text("Compressing image & hashing…", style = MaterialTheme.typography.bodyMedium, color = InkSecondary)
+                                Text(s.compressingImage, style = MaterialTheme.typography.bodyMedium, color = InkSecondary)
                             }
                         }
 
@@ -313,14 +315,14 @@ fun CaptureScreen(
                                     Icon(Icons.Rounded.CameraAlt, contentDescription = null, tint = InkSecondary, modifier = Modifier.size(26.dp))
                                 }
                                 Spacer(Modifier.height(10.dp))
-                                Text("Camera permission needed for site photos", style = MaterialTheme.typography.bodyMedium, color = InkSecondary)
+                                Text(s.cameraPermissionNeeded, style = MaterialTheme.typography.bodyMedium, color = InkSecondary)
                                 Spacer(Modifier.height(10.dp))
                                 Button(
                                     onClick = { cameraPermissionLauncher.launch(Manifest.permission.CAMERA) },
                                     colors = ButtonDefaults.buttonColors(containerColor = Terracotta, contentColor = Color.White),
                                     shape = RoundedCornerShape(10.dp)
                                 ) {
-                                    Text("Allow Camera")
+                                    Text(s.allowCamera)
                                 }
                             }
                         }
@@ -354,7 +356,7 @@ fun CaptureScreen(
                                             imageCapture
                                         )
                                     }.onFailure { err ->
-                                        viewModel.reportError("Camera unavailable: ${err.message}")
+                                        viewModel.reportError("${s.errCameraUnavailablePrefix} ${err.message}")
                                     }
                                 }, executor)
                                 onDispose {
@@ -386,7 +388,7 @@ fun CaptureScreen(
 
                                                 override fun onError(exception: ImageCaptureException) {
                                                     tempFile.delete()
-                                                    viewModel.reportError("Capture failed: ${exception.message}")
+                                                    viewModel.reportError("${s.errCaptureFailedPrefix} ${exception.message}")
                                                 }
                                             }
                                         )
@@ -402,7 +404,7 @@ fun CaptureScreen(
                                         .background(Terracotta, CircleShape),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Icon(Icons.Rounded.CameraAlt, contentDescription = "Take Photo", tint = Color.White, modifier = Modifier.size(22.dp))
+                                    Icon(Icons.Rounded.CameraAlt, contentDescription = s.takePhoto, tint = Color.White, modifier = Modifier.size(22.dp))
                                 }
                             }
                         }
@@ -438,7 +440,7 @@ fun CaptureScreen(
                             )
                             val gps = state.gpsStamp
                             Text(
-                                text = if (gps != null) String.format(Locale.US, "%.4f, %.4f", gps.latitude, gps.longitude) else "No GPS",
+                                text = if (gps != null) String.format(Locale.US, "%.4f, %.4f", gps.latitude, gps.longitude) else s.noGps,
                                 style = MonoMetricStyle,
                                 color = InkSecondary
                             )
@@ -478,7 +480,7 @@ fun CaptureScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Voice Note & Local Extraction",
+                                text = s.voiceSectionTitle,
                                 style = MaterialTheme.typography.titleSmall,
                                 color = InkPrimary
                             )
@@ -501,9 +503,28 @@ fun CaptureScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                PipelineStepPill("1. Record", active = isRecording, done = !isRecording && state.rawTranscript.isNotBlank(), modifier = Modifier.weight(1f))
-                                PipelineStepPill("2. Transcribe", active = isTranscribing, done = !isProcessing && state.rawTranscript.isNotBlank(), modifier = Modifier.weight(1f))
-                                PipelineStepPill("3. Structure", active = isStructuring, done = state.title.isNotBlank() && !isStructuring, modifier = Modifier.weight(1f))
+                                PipelineStepPill(s.stepRecord, active = isRecording, done = !isRecording && state.rawTranscript.isNotBlank(), modifier = Modifier.weight(1f))
+                                PipelineStepPill(s.stepTranscribe, active = isTranscribing, done = !isProcessing && state.rawTranscript.isNotBlank(), modifier = Modifier.weight(1f))
+                                PipelineStepPill(s.stepStructure, active = isStructuring, done = state.title.isNotBlank() && !isStructuring, modifier = Modifier.weight(1f))
+                            }
+
+                            // Auto-detect only (no spoken language selection needed)
+                            Text(
+                                text = s.voiceAutoDetectHint,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Normal),
+                                color = InkSecondary
+                            )
+                            if (!state.isMultilingualSttReady) {
+                                Text(
+                                    text = s.tinyEnVoiceAdvisory,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Normal),
+                                    color = Ochre,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(OchreTint, RoundedCornerShape(8.dp))
+                                        .border(0.75.dp, OchreBorder, RoundedCornerShape(8.dp))
+                                        .padding(horizontal = 9.dp, vertical = 6.dp)
+                                )
                             }
 
                             Button(
@@ -533,13 +554,13 @@ fun CaptureScreen(
                                 Spacer(Modifier.width(8.dp))
                                 if (isRecording) {
                                     Text(
-                                        text = String.format(Locale.US, "Stop Recording · 00:%02d", recordingSeconds),
+                                        text = String.format(Locale.US, s.stopRecordingFmt, recordingSeconds),
                                         style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum")
                                     )
                                     Spacer(Modifier.width(10.dp))
                                     SubtleAudioBars()
                                 } else {
-                                    Text("Record Voice Note", style = MaterialTheme.typography.labelLarge)
+                                    Text(s.recordVoiceNote, style = MaterialTheme.typography.labelLarge)
                                 }
                             }
 
@@ -559,7 +580,7 @@ fun CaptureScreen(
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Text(
-                                        text = if (isTranscribing) "Transcribing audio locally…" else "Extracting ticket fields on-device…",
+                                        text = if (isTranscribing) s.transcribingAudio else s.extractingFields,
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = InkPrimary
                                     )
@@ -575,8 +596,8 @@ fun CaptureScreen(
                             OutlinedTextField(
                                 value = state.rawTranscript,
                                 onValueChange = viewModel::updateTranscript,
-                                label = { Text("Transcript (editable)") },
-                                placeholder = { Text("Describe the defect, location, and urgency") },
+                                label = { Text(s.transcriptLabel) },
+                                placeholder = { Text(s.transcriptPlaceholder) },
                                 minLines = 2,
                                 maxLines = 4,
                                 colors = daylightFieldColors(),
@@ -590,14 +611,14 @@ fun CaptureScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = state.llmFallbackNote ?: "Sequential mode keeps RAM & heat low",
+                                    text = state.llmFallbackNote ?: s.sequentialModeHint,
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Normal),
                                     color = InkTertiary,
                                     modifier = Modifier.weight(1f)
                                 )
                                 Spacer(Modifier.width(8.dp))
                                 OutlinedButton(
-                                    onClick = viewModel::runAiOnTranscript,
+                                    onClick = { viewModel.runAiOnTranscript(s.errRecordOrTypeFirst) },
                                     enabled = !isProcessing && !isRecording && state.rawTranscript.isNotBlank(),
                                     shape = RoundedCornerShape(8.dp),
                                     border = BorderStroke(0.85.dp, TerracottaBorder),
@@ -608,7 +629,7 @@ fun CaptureScreen(
                                 ) {
                                     Icon(Icons.Rounded.AutoFixHigh, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(5.dp))
-                                    Text("Analyze")
+                                    Text(s.analyze)
                                 }
                             }
                         }
@@ -616,9 +637,18 @@ fun CaptureScreen(
                 }
 
                 // Inline error advisory
-                state.errorMessage?.let { err ->
+                state.errorMessage?.let { rawErr ->
+                    val localizedErr = when {
+                        rawErr.startsWith("Photo compression failed: ") ->
+                            "${s.errPhotoCompressionPrefix} ${rawErr.removePrefix("Photo compression failed: ")}"
+                        rawErr.startsWith("Failed saving ticket: ") ->
+                            "${s.errSaveTicketPrefix} ${rawErr.removePrefix("Failed saving ticket: ")}"
+                        rawErr == "Record a voice note or type a description first." -> s.errRecordOrTypeFirst
+                        rawErr == "Add a title or voice note before saving." -> s.errAddTitleBeforeSave
+                        else -> rawErr
+                    }
                     Text(
-                        text = err,
+                        text = localizedErr,
                         style = MaterialTheme.typography.bodyMedium,
                         color = CriticalCrimson,
                         modifier = Modifier
@@ -638,7 +668,7 @@ fun CaptureScreen(
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         Text(
-                            text = "TICKET DETAILS",
+                            text = s.ticketDetailsHeader,
                             style = MaterialTheme.typography.labelSmall,
                             color = InkTertiary,
                             modifier = Modifier
@@ -655,7 +685,7 @@ fun CaptureScreen(
                             OutlinedTextField(
                                 value = state.title,
                                 onValueChange = viewModel::updateTitle,
-                                label = { Text("Title *") },
+                                label = { Text(s.titleRequired) },
                                 singleLine = true,
                                 colors = daylightFieldColors(),
                                 shape = RoundedCornerShape(10.dp),
@@ -664,7 +694,7 @@ fun CaptureScreen(
 
                             // Animated 4-way Severity segmented control
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text("Severity", style = MaterialTheme.typography.labelMedium, color = InkSecondary)
+                                Text(s.severityLabel, style = MaterialTheme.typography.labelMedium, color = InkSecondary)
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -694,7 +724,7 @@ fun CaptureScreen(
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Text(
-                                                text = severity.displayLabel,
+                                                text = s.severityLabel(severity),
                                                 style = MaterialTheme.typography.labelMedium.copy(
                                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                                                 ),
@@ -710,10 +740,10 @@ fun CaptureScreen(
                                 onExpandedChange = { categoryExpanded = !categoryExpanded }
                             ) {
                                 OutlinedTextField(
-                                    value = state.category.displayLabel,
+                                    value = s.categoryLabel(state.category),
                                     onValueChange = {},
                                     readOnly = true,
-                                    label = { Text("Trade / Category") },
+                                    label = { Text(s.tradeCategoryLabel) },
                                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryExpanded) },
                                     colors = daylightFieldColors(),
                                     shape = RoundedCornerShape(10.dp),
@@ -728,7 +758,7 @@ fun CaptureScreen(
                                 ) {
                                     TicketCategory.entries.forEach { cat ->
                                         DropdownMenuItem(
-                                            text = { Text(cat.displayLabel, color = InkPrimary) },
+                                            text = { Text(s.categoryLabel(cat), color = InkPrimary) },
                                             onClick = {
                                                 viewModel.updateCategory(cat)
                                                 categoryExpanded = false
@@ -741,8 +771,8 @@ fun CaptureScreen(
                             OutlinedTextField(
                                 value = state.locationHint,
                                 onValueChange = viewModel::updateLocationHint,
-                                label = { Text("Location") },
-                                placeholder = { Text("e.g., Basement B2, Pillar 4") },
+                                label = { Text(s.locationLabel) },
+                                placeholder = { Text(s.locationPlaceholder) },
                                 singleLine = true,
                                 colors = daylightFieldColors(),
                                 shape = RoundedCornerShape(10.dp),
@@ -752,7 +782,7 @@ fun CaptureScreen(
                             OutlinedTextField(
                                 value = state.actionRequired,
                                 onValueChange = viewModel::updateActionRequired,
-                                label = { Text("Action Required") },
+                                label = { Text(s.actionRequiredLabel) },
                                 minLines = 2,
                                 maxLines = 3,
                                 colors = daylightFieldColors(),
@@ -763,7 +793,7 @@ fun CaptureScreen(
                             OutlinedTextField(
                                 value = state.description,
                                 onValueChange = viewModel::updateDescription,
-                                label = { Text("Technical Description") },
+                                label = { Text(s.technicalDescriptionLabel) },
                                 minLines = 2,
                                 maxLines = 4,
                                 colors = daylightFieldColors(),
@@ -777,7 +807,7 @@ fun CaptureScreen(
                 Button(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        viewModel.saveAndBroadcast()
+                        viewModel.saveAndBroadcast(s.errAddTitleBeforeSave)
                     },
                     enabled = !state.isSaving && !state.isCompressingPhoto,
                     colors = ButtonDefaults.buttonColors(
@@ -794,7 +824,7 @@ fun CaptureScreen(
                     } else {
                         Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = null, modifier = Modifier.size(19.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Save & Broadcast to Crew", style = MaterialTheme.typography.titleSmall)
+                        Text(s.saveAndBroadcast, style = MaterialTheme.typography.titleSmall)
                     }
                 }
 

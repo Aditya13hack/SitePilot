@@ -41,6 +41,7 @@ import com.chanakya4code.sitepilot.data.model.SignatureVerification
 import com.chanakya4code.sitepilot.data.model.TicketCategory
 import com.chanakya4code.sitepilot.data.model.TicketSeverity
 import com.chanakya4code.sitepilot.data.model.TicketStatus
+import com.chanakya4code.sitepilot.ui.i18n.LocalAppStrings
 import com.chanakya4code.sitepilot.ui.theme.CardSurface
 import com.chanakya4code.sitepilot.ui.theme.Forest
 import com.chanakya4code.sitepilot.ui.theme.HairlineBorder
@@ -63,6 +64,7 @@ fun TicketCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val s = LocalAppStrings.current
     val severity = TicketSeverity.fromRaw(ticket.severity)
     val status = TicketStatus.fromRaw(ticket.status)
     val category = TicketCategory.fromRaw(ticket.category)
@@ -117,7 +119,7 @@ fun TicketCard(
                         } else {
                             Icon(
                                 imageVector = Icons.Rounded.Image,
-                                contentDescription = "No photo",
+                                contentDescription = s.noPhoto,
                                 tint = InkTertiary,
                                 modifier = Modifier.size(26.dp)
                             )
@@ -196,7 +198,7 @@ fun TicketCard(
                             modifier = Modifier.size(13.dp)
                         )
                         Text(
-                            text = if (ticket.receivedViaMesh) "Mesh sync" else "Captured locally",
+                            text = if (ticket.receivedViaMesh) s.meshSync else s.capturedLocally,
                             style = MaterialTheme.typography.labelMedium,
                             color = if (ticket.receivedViaMesh) Forest else InkSecondary
                         )
@@ -230,7 +232,7 @@ fun TicketCard(
                     if (isVerified) {
                         Icon(
                             imageVector = Icons.Rounded.VerifiedUser,
-                            contentDescription = "Cryptographically signed",
+                            contentDescription = s.cryptographicallySigned,
                             tint = Forest,
                             modifier = Modifier.size(13.dp)
                         )
