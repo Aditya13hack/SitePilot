@@ -8,6 +8,7 @@ local.properties
 /captures
 .externalNativeBuild
 .cxx
+Thumbs.db
 
 # Binaries, packages, and signing keys
 *.apk
@@ -15,9 +16,14 @@ local.properties
 *.jks
 *.keystore
 *.hprof
+/keystore/
+keystore.properties
+/release_dist/
+/pitch_deck/
 
 # Large local AI runtimes & model weights (provisioned separately)
 /models_staging/
+/app/src/main/assets/models/
 /app/libs/*.aar
 *.litertlm
 *.onnx

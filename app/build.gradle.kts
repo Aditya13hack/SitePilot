@@ -1,8 +1,68 @@
+import java.io.File
+import java.util.Properties
+import org.gradle.api.DefaultTask
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.tasks.InputDirectory
+import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.TaskAction
+
+abstract class SyncBundledModelsTask : DefaultTask() {
+    @get:InputDirectory
+    abstract val llmDir: DirectoryProperty
+
+    @get:InputDirectory
+    abstract val sttDir: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val outputAssetsDir: DirectoryProperty
+
+    @TaskAction
+    fun sync() {
+        val outModels = outputAssetsDir.get().asFile.resolve("models")
+        val outLlm = outModels.resolve("llm").apply { mkdirs() }
+        val outStt = outModels.resolve("stt").apply { mkdirs() }
+        val manifestLines = mutableListOf<String>()
+        val llmSrc = llmDir.get().asFile.resolve("gemma-3-1b-it.litertlm")
+        copyIfDifferent(llmSrc, outLlm.resolve("gemma-3-1b-it.litertlm"))
+        manifestLines.add("llm/gemma-3-1b-it.litertlm=${llmSrc.length()}")
+        listOf("small-encoder.int8.onnx", "small-decoder.int8.onnx", "tokens.txt").forEach { name ->
+            val src = sttDir.get().asFile.resolve(name)
+            copyIfDifferent(src, outStt.resolve(name))
+            manifestLines.add("stt/$name=${src.length()}")
+        }
+        outModels.resolve("bundle_manifest.txt").writeText(manifestLines.joinToString("\n"))
+    }
+
+    private fun copyIfDifferent(src: File, dst: File) {
+        if (!src.isFile) error("Missing staged model file: ${src.absolutePath}")
+        if (!dst.isFile || dst.length() != src.length()) {
+            src.copyTo(dst, overwrite = true)
+        }
+    }
+}
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
+}
+
+val bundleModels: Boolean = providers.gradleProperty("bundleModels")
+    .map { it.equals("true", ignoreCase = true) }
+    .orElse(false)
+    .get()
+
+val compressModels: Boolean = providers.gradleProperty("compressModels")
+    .map { it.equals("true", ignoreCase = true) }
+    .orElse(false)
+    .get()
+
+val keystorePropsFile = rootProject.file("keystore.properties")
+val keystoreProps = Properties().apply {
+    if (keystorePropsFile.isFile) {
+        keystorePropsFile.inputStream().use { load(it) }
+    }
 }
 
 android {
@@ -19,14 +79,46 @@ android {
         versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        if (bundleModels) {
+            ndk {
+                abiFilters += listOf("arm64-v8a")
+            }
+        }
+    }
+
+    signingConfigs {
+        if (keystorePropsFile.isFile) {
+            create("release") {
+                val sf = keystoreProps.getProperty("storeFile")
+                if (!sf.isNullOrBlank()) {
+                    storeFile = rootProject.file(sf)
+                    storePassword = keystoreProps.getProperty("storePassword")
+                    keyAlias = keystoreProps.getProperty("keyAlias")
+                    keyPassword = keystoreProps.getProperty("keyPassword")
+                }
+            }
+        }
     }
 
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release")
+            // Keep R8 shrinking/obfuscation off for standalone release APKs:
+            // AGP 9.x optimization.packageScope (androidx/kotlin/kotlinx) ran without
+            // android.r8.gradual.support and aggressively stripped/obfuscated framework
+            // classes, causing instant startup failures on release installs.
+            isMinifyEnabled = false
+            isShrinkResources = false
             optimization {
-                enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
+                enable = false
             }
+        }
+    }
+
+    androidResources {
+        if (bundleModels && !compressModels) {
+            noCompress += listOf("litertlm", "onnx", "txt")
         }
     }
 
@@ -44,6 +136,19 @@ android {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
+    }
+}
+
+if (bundleModels) {
+    val syncTask = tasks.register<SyncBundledModelsTask>("syncBundledModels") {
+        llmDir.set(rootProject.layout.projectDirectory.dir("models_staging/llm"))
+        sttDir.set(rootProject.layout.projectDirectory.dir("models_staging/stt"))
+    }
+    androidComponents.onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(
+            syncTask,
+            SyncBundledModelsTask::outputAssetsDir
+        )
     }
 }
 

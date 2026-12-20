@@ -36,13 +36,19 @@ import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.SwitchAccount
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -55,6 +61,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -65,6 +72,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.chanakya4code.sitepilot.ai.BundledModelExtractor
+import com.chanakya4code.sitepilot.ai.ModelExtractionState
 import com.chanakya4code.sitepilot.data.local.UserProfileEntity
 import com.chanakya4code.sitepilot.data.model.TelemetryState
 import com.chanakya4code.sitepilot.data.model.UserRole
@@ -74,6 +83,7 @@ import com.chanakya4code.sitepilot.ui.capture.CaptureScreen
 import com.chanakya4code.sitepilot.ui.capture.CaptureViewModel
 import com.chanakya4code.sitepilot.ui.components.ProofHudBar
 import com.chanakya4code.sitepilot.ui.components.RadioWarningBanner
+import com.chanakya4code.sitepilot.ui.components.SitePilotLogoMark
 import com.chanakya4code.sitepilot.ui.components.tactileClickable
 import com.chanakya4code.sitepilot.ui.detail.DetailScreen
 import com.chanakya4code.sitepilot.ui.detail.DetailViewModel
@@ -96,6 +106,8 @@ import com.chanakya4code.sitepilot.ui.theme.InkSecondary
 import com.chanakya4code.sitepilot.ui.theme.InkTertiary
 import com.chanakya4code.sitepilot.ui.theme.LinenCanvas
 import com.chanakya4code.sitepilot.ui.theme.LinenHeaderTop
+import com.chanakya4code.sitepilot.ui.theme.MonoMetricStyle
+import com.chanakya4code.sitepilot.ui.theme.SandstoneWell
 import com.chanakya4code.sitepilot.ui.theme.Terracotta
 import com.chanakya4code.sitepilot.ui.theme.TerracottaBorder
 import com.chanakya4code.sitepilot.ui.theme.TerracottaTint
@@ -125,6 +137,44 @@ fun SitePilotAppShell(
     val suggestedName by container.identityPreferences.inspectorName.collectAsStateWithLifecycle()
     val appLanguage by container.identityPreferences.appLanguage.collectAsStateWithLifecycle()
     val s = LocalAppStrings.current
+    val context = LocalContext.current
+    val appContext = context.applicationContext
+
+    var extractionRetryKey by remember { mutableIntStateOf(0) }
+    var extractionState by remember {
+        mutableStateOf<ModelExtractionState?>(null)
+    }
+
+    LaunchedEffect(extractionRetryKey) {
+        BundledModelExtractor.extractIfNeeded(appContext).collect { progress ->
+            extractionState = progress
+        }
+    }
+
+    when (val ex = extractionState) {
+        null -> {
+            Box(
+                modifier = modifier
+                    .fillMaxSize()
+                    .background(LinenCanvas),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator(color = Terracotta, strokeWidth = 2.5.dp)
+            }
+            return
+        }
+        is ModelExtractionState.Extracting,
+        is ModelExtractionState.Failed -> {
+            BundledModelSetupScreen(
+                state = ex,
+                onRetry = { extractionRetryKey += 1 },
+                modifier = modifier
+            )
+            return
+        }
+        ModelExtractionState.NotNeeded,
+        ModelExtractionState.Complete -> Unit
+    }
 
     if (!isProfileLoaded) {
         Box(
@@ -154,8 +204,6 @@ fun SitePilotAppShell(
     val currentRoute = backStack?.destination?.route
     val peers by container.meshManager.peers.collectAsStateWithLifecycle()
     val radioState by container.radioStateChecker.radioState.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-    val appContext = context.applicationContext
     val scope = rememberCoroutineScope()
 
     var showProofHud by rememberSaveable { mutableStateOf(true) }
@@ -619,6 +667,121 @@ fun SitePilotAppShell(
                         showEditorDialog = true
                     }
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BundledModelSetupScreen(
+    state: ModelExtractionState,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    0f to LinenHeaderTop,
+                    0.35f to LinenCanvas,
+                    1f to LinenCanvas
+                )
+            )
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .padding(24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = CardSurface,
+            shadowElevation = 2.dp,
+            border = androidx.compose.foundation.BorderStroke(0.85.dp, HairlineBorder),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp, vertical = 28.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                SitePilotLogoMark(size = 56.dp)
+                Text(
+                    text = "SitePilot",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = InkPrimary
+                )
+                when (state) {
+                    is ModelExtractionState.Extracting -> {
+                        val copiedMb = state.copiedBytes / (1024L * 1024L)
+                        val totalMb = (state.totalBytes / (1024L * 1024L)).coerceAtLeast(1L)
+                        val pct = (state.fraction * 100f).toInt().coerceIn(0, 100)
+                        Text(
+                            text = "Preparing offline AI models",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = InkPrimary
+                        )
+                        Text(
+                            text = "First launch only · No internet required",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = InkSecondary,
+                            textAlign = TextAlign.Center
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        LinearProgressIndicator(
+                            progress = { state.fraction },
+                            color = Terracotta,
+                            trackColor = SandstoneWell,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(8.dp)
+                                .clip(RoundedCornerShape(999.dp))
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "$copiedMb / $totalMb MB",
+                                style = MonoMetricStyle,
+                                color = InkTertiary
+                            )
+                            Text(
+                                text = "$pct%",
+                                style = MonoMetricStyle.copy(fontWeight = FontWeight.Bold),
+                                color = Terracotta
+                            )
+                        }
+                    }
+
+                    is ModelExtractionState.Failed -> {
+                        Text(
+                            text = "Setup interrupted",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = InkPrimary
+                        )
+                        Text(
+                            text = state.message,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = InkSecondary,
+                            textAlign = TextAlign.Center
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Button(
+                            onClick = onRetry,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Terracotta,
+                                contentColor = Color.White
+                            ),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text("Retry")
+                        }
+                    }
+
+                    else -> Unit
+                }
             }
         }
     }
